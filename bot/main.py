@@ -204,6 +204,7 @@ def register_handlers(app: Application) -> None:
         (r"^cs_", cash.cash_action),
         (r"^cl_(go|x)$", cloture.action),
         (r"^sl_(ok|x)$", sales.action),
+        (r"^sl_add(:\d+)?$", sales.add_expense),
         (r"^rv_(ok|x)$", restock_text.action),
         (r"^rvf:", restock_text.fix),
         (r"^sw_(ok|x)$", swipe.action),

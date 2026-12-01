@@ -292,6 +292,8 @@ sa caisse et dans le débrief, même pour un livreur des feuilles sans compte da
 stock et la caisse du livreur comme des courses, et `/synchro` les renvoie. Une erreur (livreur ou produit
 inconnu, prix hors pas de 10 €, ligne mal écrite) est expliquée ligne par ligne. **Les bonnes lignes ne sont
 pas perdues** : deux messages. 1) « ✅ Prêt à ajouter » : les bonnes lignes, bouton ✅ Ajouter les lignes prêtes.
+**➕ Charge / paye** sur l'aperçu (oubliée dans la liste) : choix du livreur s'il y en a plusieurs, puis
+`charge 20 essence` ou `paye 100` (une par ligne) : ajoutée au même récap, nouvel aperçu, ✅ enregistre tout.
 2) « ✏️ N erreurs à corriger » : chaque ligne fausse (avec son adresse ou les lignes de son livreur) et la raison en
 clair juste en dessous, puis un bloc à copier (avec le nom du livreur). Renvoie seulement ces lignes corrigées (le nom du livreur peut être omis s'il
 n'y en a qu'un) : elles rejoignent le même récap. Ou ✅ tout de suite pour les bonnes, puis renvoie les corrigées.

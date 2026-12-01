@@ -2409,7 +2409,7 @@ async def test_sales_recap_fills_the_sheet(h, monkeypatch):
     text = preview.text.replace("\xa0", " ")
     assert "<b>Livreur 1</b>\n💵 2 US — 60 €\n💳 1 DIV — 30 €" in text and "<b>Livreur 2</b>\n💵 1 US — 30 €\n💵 1 DIV — 🎁 offert" in text
     assert "Total : 💵 espèces 90 € · 💳 virement 30 € — 4 lignes" in text
-    assert [d for _, d in preview.buttons] == ["sl_ok", "sl_x"]
+    assert [d for _, d in preview.buttons] == ["sl_ok", "sl_add", "sl_x"]
     await h.press_data(DISPATCH, preview, "sl_ok")
     assert "✅ 4 ventes ajoutées au tableau (onglet" in h.tg.messages[(DISPATCH, preview.message_id)].text
     rows = (await db._t("sales").select("*").order("id").execute()).data
@@ -4677,7 +4677,7 @@ async def test_sales_recap_keeps_the_good_lines(h, monkeypatch):
     preview, fix = h.tg.inbox(DISPATCH)[-2], h.tg.last(DISPATCH)          # 2 messages : prêt, puis à corriger
     text = preview.text.replace("\xa0", " ")
     assert "Prêt à ajouter" in text and "💵 2 US — 60 €" in text and "💵 1 DIV — 30 €" in text and "KT" not in text
-    assert [label for label, _ in preview.buttons] == ["✅ Ajouter les lignes prêtes", "❌ Tout annuler"]
+    assert [label for label, _ in preview.buttons] == ["✅ Ajouter les lignes prêtes", "➕ Charge / paye", "❌ Tout annuler"]
     assert "1 erreur à corriger" in fix.text and "« KT » n'est pas dans le catalogue" in fix.text
     assert "<pre>Livreur 1\nKarim : 27 rue X 94360 1 KT 50</pre>" in fix.text and not fix.buttons
     await h.text(DISPATCH, "Karim : 27 rue X 94360 1 US 50")           # sans le nom du livreur
@@ -4706,3 +4706,40 @@ async def test_sales_recap_keeps_the_good_lines(h, monkeypatch):
     # 3. Rien de bon : comme avant, rien n'est ajouté.
     await h.text(DISPATCH, "/ventes\nLivreur 1\n1 KT 40")
     assert "rien n'est ajouté" in h.tg.last(DISPATCH).text
+
+
+async def test_sales_recap_add_expense_button(h, monkeypatch):
+    """/ventes : ➕ Charge / paye sur l'aperçu (charge oubliée dans la liste) : choix du livreur s'il y en a
+    plusieurs, puis le texte ; ajoutée au même récap, ✅ enregistre tout."""
+    from bot.services import sheets
+
+    monkeypatch.setenv("GOOGLE_SHEETS_WEBHOOK_URL", "https://script.google.com/macros/s/x/exec")
+    monkeypatch.setenv("GOOGLE_SHEETS_SECRET", "s")
+
+    async def fake_send(rows, client=None):
+        return len(rows)
+
+    monkeypatch.setattr(sheets, "send_rows", fake_send)
+    await db.create_product("US", "us", [])
+    await setup_network(h)
+
+    await h.text(DISPATCH, "/ventes\nLivreur 1\n2 US 60\n\nLivreur 2\n1 US 30")
+    preview = h.tg.last(DISPATCH)
+    assert [d for _, d in preview.buttons] == ["sl_ok", "sl_add", "sl_x"]
+    await h.press_data(DISPATCH, preview, "sl_add")
+    who = h.tg.last(DISPATCH)
+    assert [label for label, _ in who.buttons] == ["Livreur 1", "Livreur 2"]
+    await h.press_data(DISPATCH, who, "sl_add:1")
+    assert "Charge ou paye pour <b>Livreur 2</b>" in h.tg.messages[(DISPATCH, who.message_id)].text
+    await h.text(DISPATCH, "blabla")
+    assert "Je n'ai pas compris" in h.tg.last(DISPATCH).text
+    await h.text(DISPATCH, "charge 20 essence\npaye 100")
+    merged = h.tg.last(DISPATCH)
+    text = merged.text.replace("\xa0", " ")
+    assert "🧾 Charge 20 € — essence" in text and "💸 Paye 100 €" in text and "💵 2 US — 60 €" in text
+    assert h.tg.messages[(DISPATCH, preview.message_id)].buttons == []           # l'ancien aperçu n'a plus de boutons
+    await h.press_data(DISPATCH, merged, "sl_ok")
+    spent = (await db._t("expenses").select("*").order("id").execute()).data
+    assert [(e["livreur_name"], e["kind"], float(e["amount"])) for e in spent] == [
+        ("Livreur 2", "charges", 20.0), ("Livreur 2", "paye", 100.0)]
+    assert len((await db._t("sales").select("id").execute()).data) == 2

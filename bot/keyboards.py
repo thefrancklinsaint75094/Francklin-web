@@ -470,7 +470,12 @@ def livreur_menu() -> ReplyKeyboardMarkup:
 
 def sales_confirm(partial: bool = False) -> M:
     return M([[B("✅ Ajouter les lignes prêtes" if partial else "✅ Ajouter au tableau", callback_data="sl_ok")],
+              [B("➕ Charge / paye", callback_data="sl_add")],
               [B("❌ Tout annuler" if partial else "❌ Annuler", callback_data="sl_x")]])
+
+
+def sales_add_who(livreurs: list[str]) -> M:
+    return M([[B(name, callback_data=f"sl_add:{i}")] for i, name in enumerate(livreurs)])
 
 
 def ravi_confirm() -> M:
