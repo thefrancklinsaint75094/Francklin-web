@@ -491,13 +491,12 @@ function viewLivreurs() {
     const r = route[lv.id];
     const meta = [lv.on_duty ? (lv.courses ? plural(lv.courses, "course") : "libre") : "en pause"];
     meta.push(lv.position_ago === null ? "pas de position" : `position ${lv.position_ago}`);
-    list.append(el("div", { class: "card" },
+    list.append(el("div", { class: "card tap", onclick: () => livreurCard(lv) },
       el("div", { class: "row" },
         el("div", { class: "grow" },
           el("div", { style: "font-weight:600" }, (lv.on_duty ? "🟢 " : "⏸ ") + who(lv) + (lv.transport ? " " + lv.transport : "")),
           el("div", { class: "small muted" }, meta.join(" · "))),
         el("button", { class: "icon-btn", title: "Carte", onclick: (e) => { e.stopPropagation(); showMap(lv); } }, "📍"),
-        el("button", { class: "icon-btn", title: "Plus", onclick: (e) => { e.stopPropagation(); livreurSheet(lv); } }, "⋯"),
         el("button", { class: "switch" + (lv.on_duty ? " on" : ""), "aria-label": "En service",
           onclick: (e) => { e.stopPropagation(); doAction({ type: "duty", livreur_id: lv.id, on: !lv.on_duty }, lv.on_duty ? `Mettre ${lv.name} en pause ?` : null); } })),
       r ? el("div", { class: "badges" }, el("span", { class: "badge" }, `🚚 #${r.current.id} · ${r.current.district || ""}` + (r.arrival ? ` · ${r.arrival.at}` : "")),
@@ -533,7 +532,9 @@ function viewStock() {
     el("div", { class: "row" }, el("b", { class: "grow" }, b.name), el("span", { class: "muted" }, "›")),
     el("div", { style: "margin-top:6px" }, itemsGrid(b.items))))));
   wrap.append(el("div", { class: "h2" }, "🛵 Chez les livreurs"));
-  wrap.append(el("div", { class: "list" }, s.livreurs.map((l) => el("button", { class: "card tap", onclick: () => livreurStockSheet(l) },
+  wrap.append(el("div", { class: "list" }, s.livreurs.map((l) => el("button", { class: "card tap", onclick: () => {
+      const account = S.data.livreurs.find((x) => x.name === l.name);
+      if (account) livreurCard(account); else livreurStockSheet(l); } },
     el("div", { class: "row" }, el("b", { class: "grow" }, who(l)),
       l.cash !== null && l.cash !== undefined ? el("span", { class: "badge" + (l.cash > 0 ? " warn" : "") }, `💶 ${eur(l.cash)} sur lui`) : null,
       el("span", { class: "muted" }, "›")),
@@ -1272,14 +1273,55 @@ async function closeLivreur(lv) {
   if (!(await confirmBox(`Fin de service pour ${lv.name} ? Il passe hors service et reçoit le récap de sa nuit.`))) return;
   capture("close_livreur", `🏁 Fin de service · ${lv.name}`, lv.name);
 }
-function livreurSheet(lv) {
-  openSheet(el("h3", {}, who(lv)), el("p", {}, lv.on_duty ? "En service" : "En pause"),
-    el("button", { class: "choice", onclick: () => showMap(lv) }, el("span", {}, "📍"), el("span", { class: "grow" }, "Voir sur la carte"), el("span", { class: "muted" }, "›")),
-    el("button", { class: "choice", onclick: () => messageForm(lv) }, el("span", {}, "💬"), el("span", { class: "grow" }, "Envoyer un message"), el("span", { class: "muted" }, "›")),
-    el("button", { class: "choice", onclick: () => restockForm(false, { livreur: lv.name }) }, el("span", {}, "🔄"), el("span", { class: "grow" }, "Recharger"), el("span", { class: "muted" }, "›")),
-    el("button", { class: "choice", onclick: () => expenseForm(lv.name) }, el("span", {}, "🧾"), el("span", { class: "grow" }, "Noter une dépense"), el("span", { class: "muted" }, "›")),
-    el("button", { class: "choice", onclick: () => doAction({ type: "duty", livreur_id: lv.id, on: !lv.on_duty }).then(closeSheet) }, el("span", {}, lv.on_duty ? "⏸" : "🟢"), el("span", { class: "grow" }, lv.on_duty ? "Mettre en pause" : "Mettre en service"), el("span", { class: "muted" }, "›")),
-    el("button", { class: "choice", onclick: () => closeLivreur(lv) }, el("span", {}, "🏁"), el("span", { class: "grow" }, "Fin de service (récap de sa nuit)"), el("span", { class: "muted" }, "›")));
+// Fiche livreur : tout au même endroit (statut, courses, argent et stock sur lui, actions).
+async function livreurCard(lv) {
+  tap();
+  const l = S.data.livreurs.find((x) => x.id === lv.id) || lv;
+  const route = S.data.routes.find((r) => r.livreur.id === l.id);
+  const order = route ? [route.current, ...route.queue].map((c) => c.id) : [];
+  const mine = S.data.assigned.filter((c) => c.livreur && c.livreur.id === l.id)
+    .sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
+  let cashNow = null;
+  const money = el("div", { class: "card", style: "background:var(--soft)" }, el("div", { class: "muted small" }, "Lecture du tableau…"));
+  const act = (label, fn, main) => el("button", { class: "btn" + (main ? " main" : ""), onclick: () => { tap(); fn(); } }, label);
+  const sub = (t) => el("div", { class: "h2", style: "margin:14px 0 6px" }, t);
+  openSheet(
+    el("div", { class: "row" }, el("h3", { class: "grow" }, (l.transport || "🛵") + " " + who(l)),
+      el("span", { class: "pill " + (l.on_duty ? "p-delivered" : "p-pending") }, l.on_duty ? "En service" : "En pause")),
+    el("p", {}, [l.on_duty ? (l.courses ? plural(l.courses, "course") + " en cours" : "libre") : "en pause",
+                 l.position_ago === null ? "pas de position" : "position " + l.position_ago].join(" · ")),
+    l.stock_to_confirm ? el("div", { class: "badge warn" }, "Stock de début à confirmer") : null,
+    sub("🚚 Ses courses"),
+    mine.length ? el("div", { class: "card", style: "background:var(--soft)" }, mine.map((c, k) =>
+      el("div", { class: "mini tap", onclick: () => { closeSheet(); S.seg = "assigned"; go("courses"); S.open = c.id; render(); } },
+        el("span", { class: "k" }, "#" + c.id),
+        el("div", { class: "grow" }, el("div", {}, c.district || ""), el("div", { class: "small" }, "🛍 " + (c.products || "—")),
+          el("div", { class: "small muted" }, k === 0 && route && route.arrival ? `en cours · arrivée ${route.arrival.at}` : k === 0 ? "en cours" : `${k + 1}e à faire`)),
+        el("span", { class: "price" }, eur(c.price)))))
+      : el("div", { class: "muted small" }, "Aucune course en cours."),
+    sub("💶 Sur lui"), money,
+    sub("Actions"),
+    el("div", { class: "actions", style: "grid-template-columns:1fr 1fr" },
+      act("🔄 Recharger", () => restockForm(false, { livreur: l.name, mode: "+" }), true),
+      act("💶 Récupérer le cash", () => restockForm(true, { livreur: l.name, cash: cashNow > 0 ? cashNow : "" }), true),
+      act("↩️ Décharger", () => restockForm(false, { livreur: l.name, mode: "-" })),
+      act("🧾 Charge / paye", () => expenseForm(l.name)),
+      act("💬 Message", () => messageForm(l)),
+      act("📍 Position", () => showMap(l)),
+      act(l.on_duty ? "⏸ Mettre en pause" : "🟢 Mettre en service", () => doAction({ type: "duty", livreur_id: l.id, on: !l.on_duty }).then(closeSheet)),
+      act("🏁 Fin de service", () => closeLivreur(l))));
+  const r = await api("/api/section", { name: "livreur", id: l.id }).catch((e) => ({ ok: false, error: e.message }));
+  if (!r.ok) { money.replaceChildren(el("div", { class: "badge warn" }, plain(r.error || "Indisponible"))); return; }
+  const c = r.cash;
+  cashNow = c ? c.cash : null;
+  const line = (label, v) => v ? el("div", { class: "kv small" }, el("span", {}, label), el("b", {}, eur(v))) : null;
+  money.replaceChildren(...nodes(
+    c ? el("div", { class: "row" }, el("span", { class: "grow muted" }, "Argent sur lui"), el("b", { style: "font-size:22px" }, eur(c.cash))) : null,
+    c ? [line("📅 Reste d'avant", c.avant), line("💵 Encaissé aujourd'hui", c.jour_especes), line("🧾 Charges", c.jour_depenses),
+         line("🤝 Déjà remis", c.jour_remis), line("↔️ Reçu d'un livreur", c.jour_recu)] : null,
+    el("div", { class: "muted small", style: "margin-top:10px" }, "📦 Stock sur lui"),
+    r.items ? itemsGrid(r.items) : el("div", { class: "muted small" }, "illisible pour l'instant"),
+    r.error ? el("div", { class: "badge warn", style: "margin-top:8px" }, plain(r.error)) : null));
 }
 
 // Équipe : fiche d'une personne (le dispatch modifie tout).

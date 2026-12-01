@@ -879,3 +879,8 @@ simple qui respecte le mur de confidentialité (§12).
 189. **Appli Dispatch : bouton ➕ sur tous les écrans**. Les saisies courantes (commande, récap de ventes, charge /
      paye, rechargement, cash récupéré, transfert) étaient rangées dans des sous-menus différents ; elles sont
      maintenant à deux touches de n'importe quel écran. « Nouvelle commande » n'apparaît que pour qui peut commander.
+
+190. **Appli Dispatch : une fiche livreur unique**. Avant, il fallait passer par Livreurs (position, service),
+     Stock (ce qu'il a) et Caisse (son argent). La fiche réunit tout, avec les actions directes ; son stock et son
+     argent sont lus pour lui seul (section `livreur` : une lecture de stock + la caisse), la fiche s'ouvre tout de
+     suite et se complète quand le tableau répond (ou affiche un avertissement s'il ne répond pas).

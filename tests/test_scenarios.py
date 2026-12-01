@@ -4743,3 +4743,37 @@ async def test_sales_recap_add_expense_button(h, monkeypatch):
     assert [(e["livreur_name"], e["kind"], float(e["amount"])) for e in spent] == [
         ("Livreur 2", "charges", 20.0), ("Livreur 2", "paye", 100.0)]
     assert len((await db._t("sales").select("id").execute()).data) == 2
+
+
+async def test_app_livreur_card_section(h, monkeypatch):
+    """Fiche livreur de l'appli : son stock et son argent lus pour lui seul ; un autre rôle est refusé ; sans
+    tableau lisible, la fiche s'affiche quand même (avec un avertissement)."""
+    from bot import web
+    from bot.services import sheets
+
+    monkeypatch.setenv("GOOGLE_SHEETS_WEBHOOK_URL", "https://script.google.com/macros/s/x/exec")
+    monkeypatch.setenv("GOOGLE_SHEETS_SECRET", "s")
+    _, _, (l1,) = await setup_network(h, livreurs=(L1,))
+    admin = await db.get_user_by_tg(DISPATCH)
+
+    async def fake_stock(livreur, client=None):
+        return {"US": 3, "DIV": 0}, livreur["display_name"]
+
+    async def fake_action(action, client=None, payload=None, **kw):
+        if action == "cash_livreurs":
+            return {"ok": True, "livreurs": {l1["display_name"]: {"nom": l1["display_name"], "cash": 120, "especes": 140,
+                                                                  "virement": 0, "depenses": 20, "recupere": 0}}}
+        return {"ok": False, "error": "pas de tableau dans ce test"}
+
+    monkeypatch.setattr(sheets, "fetch_stock", fake_stock)
+    monkeypatch.setattr(sheets, "fetch_action", fake_action)
+    card = await web.section("livreur", admin, {"id": l1["id"]})
+    assert card["ok"] and card["items"] == {"US": 3} and card["cash"]["cash"] == 120 and card["error"] is None
+    assert (await web.section("livreur", admin, {"id": admin["id"]}))["ok"] is False      # pas un livreur
+
+    async def no_sheet(livreur, client=None):
+        return None, livreur["display_name"]
+
+    monkeypatch.setattr(sheets, "fetch_stock", no_sheet)
+    card = await web.section("livreur", admin, {"id": l1["id"]})
+    assert card["ok"] and card["items"] is None and card["error"]
