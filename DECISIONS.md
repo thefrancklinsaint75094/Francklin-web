@@ -844,3 +844,10 @@ simple qui respecte le mur de confidentialité (§12).
      reste pour une vente illisible. Maintenant, si ce qui suit les deux-points contient une adresse (puis la vente,
      ou la vente sur la ligne d'en dessous), le prénom est gardé entre parenthèses à la fin de l'adresse
      (« 27 rue … 94360 (Karim) »). Mêmes garde-fous que la règle 182.
+
+184. **/ventes : plusieurs produits et parenthèses sur une ligne** (l'exploitant écrit les produits et le prix sur
+     la même ligne, parfois entre parenthèses). Choix de l'exploitant : les quatre écritures (plusieurs produits
+     et un prix, prix entre parenthèses, vente entre parenthèses, un prix par produit) ; un prix pour tout va sur
+     le premier produit, les suivants à 0 € « compris », comme pour les courses. Sans « + », la ligne n'est coupée
+     en plusieurs produits que si chaque morceau est exactement un produit du catalogue ; un produit inconnu ou
+     un prix hors pas de 10 € bloque toute la ligne.

@@ -8,7 +8,9 @@ Format (un bloc par livreur, autant de blocs que voulu) :
     12 rue de la Paix Paris : 1 US 50
 
 Chaque ligne : quantité, produit (nom du catalogue ou alias), prix total de la ligne (de 10 en 10 €, ou 0 € pour un
-produit offert : il sort du stock du livreur sans rien rapporter). L'adresse, facultative, se met devant, suivie de
+produit offert : il sort du stock du livreur sans rien rapporter). Plusieurs produits sur une ligne : « 2 US 60 + 1 DIV
+40 » (un prix chacun) ou « 2 US + 1 DIV 100 » / « 2 US 1 DIV 100 » (un prix pour tout : il va sur le premier produit,
+les suivants sont « compris », comme pour les courses). Parenthèses acceptées : « 1 US (60€) », « 27 rue X (1 US 60) ». L'adresse, facultative, se met devant, suivie de
 « : », ou juste devant sans « : » (« 12 rue de la Paix 75002 2 US 60 »), ou seule sur la ligne au-dessus de la vente
 (reconnue à son code postal ou à « rue », « avenue »…) ; elle va dans la colonne Adresse de la feuille (sinon
 « Récap ventes »). Le prénom du client peut la précéder : « Karim : 27 rue X 94360 1 US 60 » (gardé entre
@@ -180,6 +182,72 @@ def _sale_shaped(line: str, catalog) -> bool:
     return bool(match and match.product)
 
 
+_PAREN_PRICE_RE = re.compile(r"\(\s*(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:€|e|eur|euros?)?\s*\)", re.I)
+ITEM_RE = re.compile(r"^(?P<qty>\d{1,3})\s*[x×]?\s+(?P<product>.+?)$", re.I)
+TOTAL_RE = re.compile(r"^(?P<body>.+?)\s+(?P<price>\d{1,5}(?:[.,]\d{1,2})?)\s*(?:€|e|eur|euros?)?$", re.I)
+
+
+def unwrap(line: str) -> str:
+    """Parenthèses enlevées : « 1 US (60€) » → « 1 US 60€ », « 27 rue X (2 US + 1 DIV 100€) » → « 27 rue X 2 US +
+    1 DIV 100€ »."""
+    line = _PAREN_PRICE_RE.sub(lambda m: f" {m.group(1)}€ ", line)
+    return " ".join(line.replace("(", " ").replace(")", " ").split())
+
+
+def _price(text: str) -> float:
+    return float(text.replace(",", "."))
+
+
+def _with_total(items: list[dict]) -> list[dict] | None:
+    """Un prix par produit, ou un seul prix à la fin pour tout : comme pour les courses, le total va sur le
+    premier produit et les suivants sont « compris » (0 €), le total reste juste."""
+    prices = [i["x"] for i in items]
+    if None not in prices:
+        return items
+    if prices[-1] is None or any(x is not None for x in prices[:-1]):
+        return None
+    total = prices[-1]
+    return [{**i, "x": total if k == 0 else 0.0, **({"inc": True} if k else {})} for k, i in enumerate(items)]
+
+
+def read_sale(text: str, catalog) -> list[dict] | None:
+    """La vente d'une ligne (sans adresse ni mot de paiement) → [{q, name, x[, inc]}], ou None si ce n'est pas
+    une vente. « 2 US 60 » ; « 2 US 60 + 1 DIV 40 » (un prix par produit) ; « 2 US + 1 DIV 100 » ou
+    « 2 US 1 DIV 100 » (un prix pour tout). Les noms ne sont pas encore vérifiés (sauf pour couper sans « + »)."""
+    text = " ".join((text or "").split())
+    if "+" in text:
+        items = []
+        for part in (p.strip() for p in text.split("+")):
+            m = LINE_RE.match(part)
+            if m:
+                items.append({"q": int(m["qty"]), "name": m["product"], "x": _price(m["price"])})
+                continue
+            m = ITEM_RE.match(part)
+            if not m:
+                return None
+            items.append({"q": int(m["qty"]), "name": m["product"], "x": None})
+        return _with_total(items)
+    m = LINE_RE.match(text)
+    single = [{"q": int(m["qty"]), "name": m["product"], "x": _price(m["price"])}] if m else None
+    if single and (not catalog or _whole_name(m["product"], catalog)):
+        return single
+    t = TOTAL_RE.match(text)
+    if t and catalog:                                  # « 2 US 1 DIV 100 » : coupé à chaque quantité
+        items, tokens = [], t["body"].split()
+        for tok in tokens:
+            if tok.isdigit() and len(tok) <= 3 and (not items or items[-1]["name"]):
+                items.append({"q": int(tok), "name": "", "x": None})
+            elif items:
+                items[-1]["name"] = f"{items[-1]['name']} {tok}".strip()
+            else:
+                items = []
+                break
+        if len(items) >= 2 and all(i["name"] and _whole_name(i["name"], catalog) for i in items):
+            items[-1]["x"] = _price(t["price"])
+            return _with_total(items)
+    return single
+
+
 def _known(product: str, catalog) -> bool:
     match = catalog.match(product) if catalog else None
     return bool(match and match.product)
@@ -202,24 +270,29 @@ def split_inline_address(line: str, catalog, names: list[str], users: list[dict]
     « quantité produit prix » avec un produit du catalogue ; sinon, si le début ressemble à une adresse, au premier
     découpage possible (le produit inconnu est alors signalé seul et bloque). None : pas d'adresse devant."""
     pay, rest = split_payment(line)
-    whole = LINE_RE.match(rest)
-    if whole and _whole_name(whole["product"], catalog):
+
+    def all_(items, test) -> bool:
+        return bool(items) and all(test(i["name"], catalog) for i in items)
+
+    whole = read_sale(rest, catalog)
+    if all_(whole, _whole_name):
         return None                                      # « 2 US 60 » : déjà une vente
     tokens = rest.split()
-    splits = []                                          # (début, vente, produit) possibles, de gauche à droite
+    splits = []                                          # (début, vente, produits) possibles, de gauche à droite
     for i in range(1, len(tokens) - 2):
         if not (tokens[i].isdigit() and len(tokens[i]) <= 3):
             continue
         head, tail = " ".join(tokens[:i]), " ".join(tokens[i:])
-        m = LINE_RE.match(tail)
-        if m and re.search(r"[^\W\d_]", head) and not resolve_livreur(head, names, users)[0]:
-            splits.append((head, ("virement " if pay == "virement" else "") + tail, m["product"]))
+        items = read_sale(tail, catalog)
+        if (items and re.search(r"[^\W\d_]", head) and not resolve_livreur(head, names, users)[0]
+                and "+" not in head and not all_(read_sale(head, catalog), _whole_name)):   # début déjà une vente
+            splits.append((head, ("virement " if pay == "virement" else "") + tail, items))
     # Le produit exact d'abord (« Bât 2 rue X 1 DIV 30 » : la vente est « 1 DIV 30 », pas « 2 rue X 1 DIV 30 »).
     for test in (_whole_name, _known):
-        for head, sale, product in splits:
-            if test(product, catalog):
+        for head, sale, items in splits:
+            if all_(items, test):
                 return head, sale
-    if whole and _known(whole["product"], catalog):
+    if all_(whole, _known):
         return None                                      # produit contenu dans la ligne, sans adresse devant
     return next(((head, sale) for head, sale, _ in splits if looks_like_address(head)), None)
 
@@ -240,7 +313,7 @@ def parse(text: str, catalog, names: list[str], users: list[dict]) -> Parsed:
         line = raw.strip()
         if not line or line.lower().startswith("/vente"):
             continue
-        expense, line = split_expense(line)
+        expense, line = split_expense(unwrap(line))
         if expense is not None:
             if "bad" in expense:
                 out.errors.append(f"ligne {n} : « {expense['bad']} » — montant à 0")
@@ -281,27 +354,31 @@ def parse(text: str, catalog, names: list[str], users: list[dict]) -> Parsed:
             joined = f"{pending[1]}, {' '.join(sale.split())}" if pending else " ".join(sale.split())
             pending = (pending[0] if pending else n, joined)
             continue
-        if address is None and pending and LINE_RE.match(split_payment(sale)[1]):
+        if address is None and pending and read_sale(split_payment(sale)[1], catalog):
             address = pending[1]
             pending = None
         pay, rest = split_payment(sale)
-        m = LINE_RE.match(rest)
-        if m:
+        items = read_sale(rest, catalog)
+        if items:
             if current is None:
                 out.errors.append(f"ligne {n} : écris d'abord le nom du livreur (ex. « Livreur A »)")
                 continue
-            price = float(m["price"].replace(",", "."))
-            match = catalog.match(m["product"]) if catalog else None
-            product = match.product["name"] if match and match.product else None
-            if product is None:
-                out.errors.append(f"ligne {n} : produit inconnu « {m['product']} »")
-            elif price != 0 and not valid_price(price):   # 0 € : produit offert
-                out.errors.append(f"ligne {n} : prix {m['price']} € — les prix vont de 10 en 10 €")
-            elif int(m["qty"]) <= 0:
-                out.errors.append(f"ligne {n} : quantité à 0")
-            else:
-                current.lines.append({"pay": pay or DEFAULT_PAY, "q": int(m["qty"]), "p": product, "x": price,
-                                      **({"a": address[:MAX_ADDRESS]} if address else {})})
+            ready, before = [], len(out.errors)
+            for item in items:
+                match = catalog.match(item["name"]) if catalog else None
+                product = match.product["name"] if match and match.product else None
+                if product is None:
+                    out.errors.append(f"ligne {n} : produit inconnu « {item['name']} »")
+                elif not item.get("inc") and item["x"] != 0 and not valid_price(item["x"]):   # 0 € : offert
+                    out.errors.append(f"ligne {n} : prix {item['x']:g} € — les prix vont de 10 en 10 €")
+                elif item["q"] <= 0:
+                    out.errors.append(f"ligne {n} : quantité à 0")
+                else:
+                    ready.append({"pay": pay or DEFAULT_PAY, "q": item["q"], "p": product, "x": item["x"],
+                                  **({"a": address[:MAX_ADDRESS]} if address else {}),
+                                  **({"inc": True} if item.get("inc") else {})})
+            if len(out.errors) == before:
+                current.lines.extend(ready)
             continue
         if address:
             out.errors.append(f"ligne {n} : « {line} » — attendu : adresse : quantité, produit, prix "
