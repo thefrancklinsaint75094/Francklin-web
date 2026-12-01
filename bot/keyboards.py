@@ -468,8 +468,9 @@ def livreur_menu() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(rows, resize_keyboard=True, is_persistent=True)
 
 
-def sales_confirm() -> M:
-    return M([[B("✅ Ajouter au tableau", callback_data="sl_ok")], [B("❌ Annuler", callback_data="sl_x")]])
+def sales_confirm(partial: bool = False) -> M:
+    return M([[B("✅ Ajouter les lignes prêtes" if partial else "✅ Ajouter au tableau", callback_data="sl_ok")],
+              [B("❌ Tout annuler" if partial else "❌ Annuler", callback_data="sl_x")]])
 
 
 def ravi_confirm() -> M:

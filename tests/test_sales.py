@@ -180,14 +180,13 @@ def test_parse_keeps_good_lines_and_lists_the_bad_ones():
             "Livreur Z\n1 US 30\n\nb\n1 MSX 65\n5 rue Y\n1 US 50")
     out = sales.parse(text, CAT, NAMES, USERS)
     assert out.errors == ["ligne 3 : produit inconnu « KT »", "ligne 5 : produit inconnu « KT »",
-                          "ligne 8 : livreur inconnu « Livreur Z »",
-                          "ligne 9 : écris d'abord le nom du livreur (ex. « Livreur A »)",
+                          "ligne 8 : livreur inconnu « Livreur Z »",                 # ses lignes partent avec lui
                           "ligne 12 : prix 65 € — les prix vont de 10 en 10 €"]
     assert not out.fatal
     assert [(b.livreur, [line["p"] for line in b.lines]) for b in out.blocks] == [
         ("Livreur A", ["US", "DIV"]), ("Livreur B", ["US"])]
     # Les lignes à réécrire, sous le nom de leur livreur (l'adresse au-dessus d'une vente fausse comprise).
-    assert out.todo() == ("Livreur A\nKarim : 27 rue X 94360 1 KT 50\n8 av. Foch 94000\n1 KT 30\n"
+    assert out.todo() == ("Livreur A\nKarim : 27 rue X 94360 1 KT 50\n8 av. Foch 94000\n1 KT 30\n\n"
                           "Livreur Z\n1 US 30\n\nLivreur B\n1 MSX 65")
     assert out.start() is None
 
@@ -198,6 +197,24 @@ def test_parse_corrected_lines_without_the_livreur_name():
     assert [line["p"] for line in out.blocks[0].lines] == ["US", "DIV"]
     one = sales.parse("Livreur A\n2 US 60\n1 KT 30\n1 KT 40", CAT, NAMES, USERS)
     assert one.start() == "Livreur A" and one.todo() == "Livreur A\n1 KT 30\n1 KT 40"
+
+
+def test_fix_message_groups_lines_with_their_reason():
+    from bot import texts
+
+    out = sales.parse("Livreur A\n2 US 60\nSarah : 8 av. Foch 94000\n1 KT 30\n1 US 65\nLivreur Z\n1 US 30",
+                      CAT, NAMES, USERS)
+    import re
+    why = {}
+    for e in out.errors:
+        why.setdefault(int(re.match(r"^ligne (\d+) : ", e).group(1)), []).append(e)
+    fix = [{"n": n, "livreur": lv, "text": raw, "why": why.get(n, [])} for n, lv, raw in sorted(out.bad)]
+    text = texts.sales_fix(fix, out.todo())
+    assert "3 erreurs à corriger" in text
+    assert ("• Sarah : 8 av. Foch 94000\n   1 KT 30\n   ↳ ❌ « KT » n'est pas dans le catalogue des produits\n\n"
+            "• 1 US 65\n   ↳ ❌ prix 65 € : le prix doit être rond (10, 20, 30…)\n\n"
+            "• Livreur Z\n   1 US 30\n   ↳ ❌ « Livreur Z » : livreur inconnu, vérifie son nom") in text
+    assert "<pre>Livreur A\nSarah : 8 av. Foch 94000\n1 KT 30\n1 US 65\n\nLivreur Z\n1 US 30</pre>" in text
 
 
 def test_parse_charges_and_paye():

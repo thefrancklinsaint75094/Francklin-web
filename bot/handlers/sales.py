@@ -8,6 +8,7 @@ des courses. Les lignes « charge = 20 » / « paye = 100 » deviennent des dép
 zone DÉPENSES LIVREURS de l'onglet)."""
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 
 from telegram import Update
@@ -83,7 +84,14 @@ async def prepare(text: str, night: str | None = None, start: str | None = None)
               for b in parsed.blocks]
     ready = {"blocks": blocks, "tab": _tab_label(day), "night": day.isoformat()}
     if parsed.errors:
-        ready.update({"errs": parsed.errors, "todo": parsed.todo(), "start": parsed.start()})
+        why: dict[int, list[str]] = {}
+        for e in parsed.errors:
+            m = re.match(r"^ligne (\d+) : ", e)
+            if m:
+                why.setdefault(int(m.group(1)), []).append(e)
+        ready.update({"errs": parsed.errors, "todo": parsed.todo(), "start": parsed.start(),
+                      "fix": [{"n": n, "livreur": livreur, "text": raw, "why": why.get(n, [])}
+                              for n, livreur, raw in sorted(parsed.bad)]})
     return [], ready
 
 
@@ -101,8 +109,7 @@ def merge(blocks: list[dict], more: list[dict]) -> list[dict]:
 
 
 def preview(ready: dict) -> str:
-    text = texts.sales_preview(ready["blocks"], ready["tab"])
-    return text + texts.sales_partial(ready["errs"], ready["todo"]) if ready.get("todo") else text
+    return texts.sales_preview(ready["blocks"], ready["tab"], partial=bool(ready.get("todo")))
 
 
 async def _process(update: Update, user: dict, text: str, payload: dict, context=None) -> None:
@@ -122,7 +129,9 @@ async def _process(update: Update, user: dict, text: str, payload: dict, context
             await _save(user, STATE_INPUT, {**keep, **({"start": payload["start"]} if payload.get("start") else {})})
             await messaging.reply(update, texts.sales_errors(errors) if errors else texts.SALES_EMPTY)
             return
-    sent = await messaging.reply(update, preview(ready), keyboards.sales_confirm())
+    sent = await messaging.reply(update, preview(ready), keyboards.sales_confirm(partial=bool(ready.get("todo"))))
+    if ready.get("todo"):                                # 2e message : les lignes à corriger, et le bloc à copier
+        await messaging.reply(update, texts.sales_fix(ready["fix"], ready["todo"]))
     await _save(user, STATE_CONFIRM, {**ready, "msg": sent.message_id if sent else None})
 
 
@@ -143,7 +152,7 @@ async def action(update: Update, context):
         return None
     text, ok = await commit(context, user, payload)
     if payload.get("todo"):                              # les lignes fausses : à renvoyer corrigées
-        text += texts.sales_after_partial(payload["todo"])
+        text += texts.SALES_FIX_LEFT
         await _save(user, STATE_INPUT, {**({"night": payload["night"]} if payload.get("night") else {}),
                                         **({"start": payload["start"]} if payload.get("start") else {})})
     await messaging.edit(context.bot, chat_id, msg_id, text)
