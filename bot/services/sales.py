@@ -11,7 +11,8 @@ Chaque ligne : quantité, produit (nom du catalogue ou alias), prix total de la 
 produit offert : il sort du stock du livreur sans rien rapporter). L'adresse, facultative, se met devant, suivie de
 « : », ou juste devant sans « : » (« 12 rue de la Paix 75002 2 US 60 »), ou seule sur la ligne au-dessus de la vente
 (reconnue à son code postal ou à « rue », « avenue »…) ; elle va dans la colonne Adresse de la feuille (sinon
-« Récap ventes »).
+« Récap ventes »). Le prénom du client peut la précéder : « Karim : 27 rue X 94360 1 US 60 » (gardé entre
+parenthèses à la fin de l'adresse).
 Dépenses du livreur dans le même bloc : « charge = 20 essence » ou « paye = 100 » (seules sur leur ligne, ou au
 bout d'une ligne de vente avec « = ») → zone DÉPENSES LIVREURS de l'onglet (Charges / Paye, montant, motif).
 Espèces par défaut ; sinon « CB » ou « virement » n'importe où avant le prix (CB compte comme virement :
@@ -260,6 +261,17 @@ def parse(text: str, catalog, names: list[str], users: list[dict]) -> Parsed:
             if current not in out.blocks:
                 out.blocks.append(current)
             address = None
+        elif address and current is not None:
+            # « Karim : 27 rue X 94360 1 US 60 » ou « Karim : 27 rue X 94360 » : le prénom du client devant
+            # l'adresse ; il est gardé entre parenthèses à la fin de l'adresse.
+            client = address
+            inline = split_inline_address(sale, catalog, names, users)
+            if inline:
+                address, sale = f"{inline[0]} ({client})", inline[1]
+            elif looks_like_address(sale) and not _sale_shaped(sale, catalog):
+                unused()
+                pending = (n, f"{' '.join(sale.split())} ({client})")
+                continue
         if address is None and current is not None:
             inline = split_inline_address(sale, catalog, names, users)   # « 12 rue X 75011 2 US 60 »
             if inline:
