@@ -1090,7 +1090,7 @@ async function twoStep(kind, title, build) {
   openSheet(el("h3", {}, title), el("div", { class: "result" }, safeHtml(r.html)),
     el("button", { class: "btn main full", onclick: async () => {
       const done = await call(Object.assign({ type: kind + "_commit" }, extra));
-      showResult(title, done.html || done.message, done.ok, () => { load(true); S.cache = {}; });
+      showResult(title, done.html || done.message, done.ok, () => { load(true); S.cache = {}; if (done.todo) salesForm(done.todo); });
     } }, "✅ Enregistrer"),
     el("button", { class: "btn full", onclick: closeSheet }, "Annuler"));
 }
@@ -1169,9 +1169,11 @@ async function expenseForm(preset) {
 }
 
 // Récap de ventes (même format que /ventes).
-function salesForm() {
+function salesForm(todo) {
   const input = el("textarea", { rows: "8", placeholder: "Livreur A\n12 rue de la Paix 75002 : 2 produit 60\ncharge = 20 essence\n\nLivreur B\n…" });
-  openSheet(el("h3", {}, "🧮 Récap de ventes"), el("p", {}, "Même écriture que /ventes : un bloc par livreur, une ligne par vente (adresse : quantité produit prix), charge = …, paye = …"),
+  if (typeof todo === "string") input.value = todo;
+  openSheet(el("h3", {}, typeof todo === "string" ? "✏️ Lignes à corriger" : "🧮 Récap de ventes"),
+    el("p", {}, typeof todo === "string" ? "Les bonnes lignes sont ajoutées. Corrige celles-ci puis « Voir le récap »." : "Même écriture que /ventes : un bloc par livreur, une ligne par vente (adresse : quantité produit prix), charge = …, paye = …"),
     input, el("button", { class: "btn main full", onclick: () => twoStep("sales", "🧮 Récap de ventes", () => input.value.trim() ? input.value : null) }, "Voir le récap"));
 }
 

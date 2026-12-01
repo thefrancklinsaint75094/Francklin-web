@@ -4651,3 +4651,55 @@ async def test_actions_tab_edits_and_deletes(h, monkeypatch):
         assert ("restock", restock["id"]) not in {(i["type"], i["id"]) for i in data["items"]}
         events = [e["type"] for e in (await db._t("events").select("type").execute()).data]
         assert events.count("action_edit") == 4 and events.count("action_delete") == 1
+
+
+async def test_sales_recap_keeps_the_good_lines(h, monkeypatch):
+    """/ventes : une ligne fausse ne bloque plus tout le récap. Les bonnes sont prêtes (aperçu), les fausses listées
+    avec un texte à corriger ; renvoyées corrigées (même sans le nom du livreur), elles rejoignent le récap ; ou ✅
+    d'abord, puis les corrigées dans un second récap."""
+    from bot.services import sheets
+
+    monkeypatch.setenv("GOOGLE_SHEETS_WEBHOOK_URL", "https://script.google.com/macros/s/x/exec")
+    monkeypatch.setenv("GOOGLE_SHEETS_SECRET", "s")
+    sent = []
+
+    async def fake_send(rows, client=None):
+        sent.extend(rows)
+        return len(rows)
+
+    monkeypatch.setattr(sheets, "send_rows", fake_send)
+    for name in ("US", "DIV"):
+        await db.create_product(name, name.lower(), [])
+    await setup_network(h)
+
+    # 1. Lignes corrigées renvoyées avant ✅ : ajoutées au même récap.
+    await h.text(DISPATCH, "/ventes\nLivreur 1\n2 US 60\nKarim : 27 rue X 94360 1 KT 50\n1 DIV 30")
+    preview = h.tg.last(DISPATCH)
+    text = preview.text.replace("\xa0", " ")
+    assert "💵 2 US — 60 €" in text and "💵 1 DIV — 30 €" in text and "À corriger" in text
+    assert "produit inconnu « KT »" in text and "Livreur 1\nKarim : 27 rue X 94360 1 KT 50" in text
+    await h.text(DISPATCH, "Karim : 27 rue X 94360 1 US 50")           # sans le nom du livreur
+    merged = h.tg.last(DISPATCH)
+    text = merged.text.replace("\xa0", " ")
+    assert "💵 1 US — 50 € · 📍 27 rue X 94360 (Karim)" in text and "À corriger" not in text
+    assert "3 lignes" in text and h.tg.messages[(DISPATCH, preview.message_id)].buttons == []
+    await h.press_data(DISPATCH, merged, "sl_ok")
+    rows = (await db._t("sales").select("*").order("id").execute()).data
+    assert [(r["product"], r["qty"], float(r["price"])) for r in rows] == [("US", 2, 60.0), ("DIV", 1, 30.0), ("US", 1, 50.0)]
+
+    # 2. ✅ d'abord (les bonnes lignes), puis les corrigées.
+    await h.text(DISPATCH, "/ventes\nLivreur 2\n1 US 30\n1 KT 40")
+    preview = h.tg.last(DISPATCH)
+    await h.press_data(DISPATCH, preview, "sl_ok")
+    done = h.tg.messages[(DISPATCH, preview.message_id)].text
+    assert "✅ 1 vente ajoutée" in done and "Il reste ces lignes à corriger" in done and "Livreur 2\n1 KT 40" in done
+    await h.text(DISPATCH, "1 DIV 40")                                   # sans le nom du livreur
+    second = h.tg.last(DISPATCH)
+    assert "<b>Livreur 2</b>" in second.text and "1 DIV — 40" in second.text.replace("\xa0", " ")
+    await h.press_data(DISPATCH, second, "sl_ok")
+    rows = (await db._t("sales").select("*").order("id").execute()).data
+    assert [(r["livreur_name"], r["product"]) for r in rows[3:]] == [("Livreur 2", "US"), ("Livreur 2", "DIV")]
+
+    # 3. Rien de bon : comme avant, rien n'est ajouté.
+    await h.text(DISPATCH, "/ventes\nLivreur 1\n1 KT 40")
+    assert "rien n'est ajouté" in h.tg.last(DISPATCH).text

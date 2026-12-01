@@ -851,3 +851,10 @@ simple qui respecte le mur de confidentialité (§12).
      le premier produit, les suivants à 0 € « compris », comme pour les courses. Sans « + », la ligne n'est coupée
      en plusieurs produits que si chaque morceau est exactement un produit du catalogue ; un produit inconnu ou
      un prix hors pas de 10 € bloque toute la ligne.
+
+185. **/ventes : une ligne fausse ne bloque plus tout le récap** (l'exploitant : « seulement celles qui sont
+     concernées doivent être réécrites »). Les bonnes lignes sont dans l'aperçu ; les fausses (avec l'adresse
+     écrite au-dessus, le cas échéant) sont listées et recopiées sous le nom de leur livreur. Renvoyées corrigées,
+     elles rejoignent le récap qui attend (le livreur est sous-entendu s'il n'y en a qu'un) ; ✅ ajoute les
+     bonnes tout de suite et le bot attend les corrigées. Rien n'est jamais ajouté sans ✅, et une ligne fausse
+     n'est jamais ajoutée à moitié (une ligne à plusieurs produits reste entière).

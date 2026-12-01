@@ -61,16 +61,19 @@ def _tab_label(night: date | None) -> str:
 
 
 async def on_message(update: Update, context, user: dict, payload: dict | None = None) -> None:
-    """Texte d'un admin qui a lancé /ventes : le récap (ou un récap corrigé), pour la nuit choisie."""
-    await _process(update, user, update.message.text or "", {"night": (payload or {}).get("night")})
+    """Texte d'un admin qui a lancé /ventes : le récap (ou un récap corrigé), pour la nuit choisie ; pendant qu'un
+    récap avec des lignes à corriger attend, les lignes corrigées (ajoutées au récap)."""
+    await _process(update, user, update.message.text or "", payload or {}, context)
 
 
-async def prepare(text: str, night: str | None = None) -> tuple[list[str], dict | None]:
-    """Récap de ventes → (erreurs, {blocks, tab, night}) ; rien n'est enregistré. Erreurs sans récap :
-    texte vide de ventes et de dépenses."""
+async def prepare(text: str, night: str | None = None, start: str | None = None) -> tuple[list[str], dict | None]:
+    """Récap de ventes → (erreurs, {blocks, tab, night[, errs, todo, start]}) ; rien n'est enregistré.
+    Des lignes fausses à côté de bonnes : les bonnes sont prêtes (ready), les fausses dans errs et todo (à
+    réécrire, sous le nom de leur livreur) ; start : leur livreur s'il n'y en a qu'un. Erreurs sans récap :
+    rien de bon, ou erreur sur tout le récap (trop de lignes) ; ([], None) : texte vide de ventes et de dépenses."""
     livreurs = await db.list_users(role="livreur", status="active")
-    parsed = sales.parse(text, await sheets.load_catalog(), list(config.get().livreur_names), livreurs)
-    if parsed.errors:
+    parsed = sales.parse(text, await sheets.load_catalog(), list(config.get().livreur_names), livreurs, start)
+    if parsed.errors and (parsed.fatal or not (parsed.count or parsed.expense_count)):
         return parsed.errors, None
     if not parsed.count and not parsed.expense_count:
         return [], None
@@ -78,17 +81,48 @@ async def prepare(text: str, night: str | None = None) -> tuple[list[str], dict 
     blocks = [{"livreur": b.livreur, "user_id": b.user["id"] if b.user else None, "lines": b.lines,
                "expenses": b.expenses}
               for b in parsed.blocks]
-    return [], {"blocks": blocks, "tab": _tab_label(day), "night": day.isoformat()}
+    ready = {"blocks": blocks, "tab": _tab_label(day), "night": day.isoformat()}
+    if parsed.errors:
+        ready.update({"errs": parsed.errors, "todo": parsed.todo(), "start": parsed.start()})
+    return [], ready
 
 
-async def _process(update: Update, user: dict, text: str, payload: dict) -> None:
+def merge(blocks: list[dict], more: list[dict]) -> list[dict]:
+    """Lignes corrigées ajoutées au récap qui attend, livreur par livreur."""
+    out = [{**b, "lines": list(b["lines"]), "expenses": list(b.get("expenses") or [])} for b in blocks]
+    for b in more:
+        same = next((x for x in out if x["livreur"] == b["livreur"]), None)
+        if same:
+            same["lines"] += b["lines"]
+            same["expenses"] += b.get("expenses") or []
+        else:
+            out.append(b)
+    return out
+
+
+def preview(ready: dict) -> str:
+    text = texts.sales_preview(ready["blocks"], ready["tab"])
+    return text + texts.sales_partial(ready["errs"], ready["todo"]) if ready.get("todo") else text
+
+
+async def _process(update: Update, user: dict, text: str, payload: dict, context=None) -> None:
     keep = {"night": payload["night"]} if payload.get("night") else {}
-    errors, ready = await prepare(text, keep.get("night"))
-    if errors or ready is None:
-        await _save(user, STATE_INPUT, keep)
-        await messaging.reply(update, texts.sales_errors(errors) if errors else texts.SALES_EMPTY)
-        return
-    sent = await messaging.reply(update, texts.sales_preview(ready["blocks"], ready["tab"]), keyboards.sales_confirm())
+    if payload.get("todo") and payload.get("blocks"):
+        # Un récap attend avec des lignes à corriger : ce texte, ce sont les lignes corrigées.
+        errors, more = await prepare(text, keep.get("night"), payload.get("start"))
+        if more is None:
+            await messaging.reply(update, texts.sales_fix_errors(errors) if errors else texts.SALES_FIX_EMPTY)
+            return
+        ready = {**more, "blocks": merge(payload["blocks"], more["blocks"])}
+        if context and payload.get("msg"):
+            await messaging.edit_markup(context.bot, update.effective_chat.id, payload["msg"], None)
+    else:
+        errors, ready = await prepare(text, keep.get("night"), payload.get("start"))
+        if errors or ready is None:
+            await _save(user, STATE_INPUT, {**keep, **({"start": payload["start"]} if payload.get("start") else {})})
+            await messaging.reply(update, texts.sales_errors(errors) if errors else texts.SALES_EMPTY)
+            return
+    sent = await messaging.reply(update, preview(ready), keyboards.sales_confirm())
     await _save(user, STATE_CONFIRM, {**ready, "msg": sent.message_id if sent else None})
 
 
@@ -108,6 +142,10 @@ async def action(update: Update, context):
         await messaging.edit(context.bot, chat_id, msg_id, texts.SALES_CANCELLED)
         return None
     text, ok = await commit(context, user, payload)
+    if payload.get("todo"):                              # les lignes fausses : à renvoyer corrigées
+        text += texts.sales_after_partial(payload["todo"])
+        await _save(user, STATE_INPUT, {**({"night": payload["night"]} if payload.get("night") else {}),
+                                        **({"start": payload["start"]} if payload.get("start") else {})})
     await messaging.edit(context.bot, chat_id, msg_id, text)
     return "Ajouté ✅" if ok else None
 
