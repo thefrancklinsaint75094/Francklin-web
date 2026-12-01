@@ -29,37 +29,31 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text);
   font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 
 /* ---------- barre du haut */
 .top { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 12px 8px;
   display: flex; align-items: center; gap: 10px; }
-.burger { width: 40px; height: 40px; border-radius: 12px; background: var(--card); font-size: 20px; flex: none; }
+.back { height: 40px; padding: 0 12px 0 8px; border-radius: 12px; background: var(--card); font-size: 15px; font-weight: 600; color: var(--accent); flex: none; }
+
+/* ---------- barre d'onglets du bas */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--card); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 12px;
+  font-size: 11px; font-weight: 600; color: var(--muted); position: relative; }
+.tab .i { font-size: 22px; line-height: 1.1; filter: grayscale(.6); opacity: .75; }
+.tab.on { color: var(--accent); }
+.tab.on .i { filter: none; opacity: 1; }
+.tab .n { position: absolute; top: 1px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px;
+  background: var(--red); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+.tab .n.soft { background: var(--soft); color: var(--text); }
 .top .t { flex: 1; min-width: 0; }
 .top h1 { margin: 0; font-size: 20px; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top .sub { color: var(--muted); font-size: 12px; }
 .live { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
 .dot.off { background: var(--red); }
-
-/* ---------- menu de gauche */
-.drawer-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
-.drawer-bg.open { opacity: 1; pointer-events: auto; }
-.drawer { position: fixed; top: 0; bottom: 0; left: 0; width: min(82vw, 320px); z-index: 41; background: var(--card);
-  transform: translateX(-102%); transition: transform .22s ease, visibility .22s; overflow-y: auto; visibility: hidden;
-  padding: calc(14px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom)); box-shadow: 4px 0 24px rgba(0,0,0,.18); }
-.drawer.open { transform: none; visibility: visible; }
-.drawer .me { padding: 6px 10px 14px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
-.drawer .me b { display: block; font-size: 18px; }
-.drawer .me span { color: var(--muted); font-size: 13px; }
-.nav { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 10px; border-radius: 12px; text-align: left; font-weight: 500; }
-.nav .i { width: 26px; text-align: center; font-size: 19px; }
-.nav .n { margin-left: auto; font-size: 12px; font-weight: 700; background: var(--soft); border-radius: 99px; padding: 2px 8px; }
-.nav .n.red { background: var(--red); color: #fff; }
-.nav.on { background: var(--accent); color: var(--accent-text); }
-.nav.on .n { background: rgba(255,255,255,.25); color: inherit; }
-.drawer .sep { height: 1px; background: var(--line); margin: 8px 6px; }
 
 /* ---------- contenu */
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 12px; }
@@ -123,6 +117,7 @@ button.card.tap:active { opacity: .7; }
 .seg { display: flex; background: var(--card); border-radius: 10px; padding: 3px; margin: 4px 12px 10px; }
 .seg button { flex: 1; padding: 7px 4px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .seg button.on { background: var(--accent); color: var(--accent-text); }
+.seg button small { display: block; font-size: 11px; font-weight: 700; opacity: .85; }
 .feed .item { display: flex; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
 .feed .item:last-child { border-bottom: 0; }
 .feed .at { color: var(--muted); font-size: 12px; width: 38px; flex: none; padding-top: 2px; }
@@ -153,11 +148,11 @@ textarea { min-height: 76px; resize: vertical; }
 .sheet p { color: var(--muted); margin: 0 0 12px; font-size: 13px; }
 .choice { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 12px 4px; border-bottom: 1px solid var(--line); }
 .choice:last-child { border-bottom: 0; }
-.toast { position: fixed; left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 60;
+.toast { position: fixed; left: 16px; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 60;
   background: #222; color: #fff; padding: 12px 14px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.show { opacity: .95; }
 .hidden { display: none !important; }
-.fab { position: fixed; right: 18px; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 30; height: 54px; padding: 0 20px;
+.fab { position: fixed; right: 18px; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 30; height: 54px; padding: 0 20px;
   border-radius: 99px; background: var(--accent); color: var(--accent-text); font-weight: 700; font-size: 15px;
   box-shadow: 0 6px 18px rgba(0,0,0,.25); }
 .field { margin-top: 10px; }
@@ -181,15 +176,14 @@ select { width: 100%; font: inherit; color: var(--text); background: var(--soft)
 </head>
 <body>
 <header class="top">
-  <button class="burger" id="burger" aria-label="Menu">☰</button>
-  <div class="t"><h1 id="title">En direct</h1><div class="sub" id="night">Chargement…</div></div>
+  <button class="back hidden" id="back" aria-label="Retour">‹ Plus</button>
+  <div class="t"><h1 id="title">Courses</h1><div class="sub" id="night">Chargement…</div></div>
   <div class="live"><span class="dot" id="live"></span><span id="updated">—</span></div>
 </header>
 
 <main id="view"><div class="loading">Chargement…</div></main>
 
-<div class="drawer-bg" id="drawer-bg"></div>
-<aside class="drawer" id="drawer"></aside>
+<nav class="tabbar" id="tabbar"></nav>
 <div class="sheet-bg" id="sheet-bg"></div>
 <div class="sheet" id="sheet"><div class="grab"></div><div id="sheet-body"></div></div>
 <div class="toast" id="toast"></div>
@@ -199,21 +193,22 @@ select { width: 100%; font: inherit; color: var(--text); background: var(--soft)
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("secondary_bg_color"); tg.setBackgroundColor("secondary_bg_color"); } catch (e) {} }
 const INIT = tg ? tg.initData : "";
-const SCREENS = [
-  { key: "home", icon: "🏠", label: "En direct" },
+// 4 onglets en bas ; le reste est rangé dans « Plus » (sous-écrans avec un retour).
+const TABS = [
   { key: "courses", icon: "🚚", label: "Courses" },
   { key: "livreurs", icon: "🛵", label: "Livreurs" },
-  { key: "stock", icon: "📦", label: "Stock" },
-  { key: "products", icon: "🍾", label: "Produits" },
-  { key: "cash", icon: "💶", label: "Caisse" },
-  { key: "ravi", icon: "💼", label: "Ravi (argent)", dispatch: true },
-  { key: "actions", icon: "⚡", label: "Actions", dispatch: true },
-  { key: "bilan", icon: "📊", label: "Bilan de la nuit" },
-  { key: "feed", icon: "🔔", label: "Activité" },
-  { key: "team", icon: "👥", label: "Équipe" },
-  { key: "plus", icon: "⚙️", label: "Commandes et réglages" },
+  { key: "argent", icon: "💶", label: "Argent" },
+  { key: "plus", icon: "☰", label: "Plus" },
 ];
-const S = { screen: "home", seg: null, open: null, data: null, feed: [], feedImportant: false, busy: false, cache: {}, q: "" };
+const PLUS = [
+  { key: "stock", icon: "📦", label: "Stock", about: "box et livreurs, recharger, transfert" },
+  { key: "products", icon: "🍾", label: "Produits", about: "catalogue, surnoms, goûts" },
+  { key: "history", icon: "🕘", label: "Historique", about: "tous les avis ; corriger ou supprimer une saisie" },
+  { key: "team", icon: "👥", label: "Équipe", about: "inscriptions, rôles, prénoms, messages" },
+  { key: "settings", icon: "⚙️", label: "Réglages et commandes", about: "notifications, guide des livreurs, commandes du chat" },
+];
+const SCREENS = [...TABS, ...PLUS];
+const S = { screen: "courses", tab: "courses", money: "cash", hist: "feed", seg: null, open: null, data: null, feed: [], feedImportant: false, busy: false, cache: {}, q: "" };
 const $ = (id) => document.getElementById(id);
 
 function el(tag, attrs, ...kids) {
@@ -254,10 +249,11 @@ async function load(quiet) {
   try {
     S.data = await api("/api/board");
     $("live").className = "dot"; $("updated").textContent = S.data.now;
-    if (!S.seg) S.seg = S.data.pending.length ? "pending" : "assigned";
+    if (!S.seg) S.seg = "live";
     $("night").textContent = `Nuit du ${S.data.night}`;
-    drawer();
-    if (!$("sheet").classList.contains("open") && ["home", "courses", "livreurs", "bilan", "plus"].includes(S.screen)) render();
+    bars();
+    const live = ["courses", "livreurs", "plus", "settings"].includes(S.screen) || (S.screen === "argent" && S.money === "bilan");
+    if (!$("sheet").classList.contains("open") && live) render();
   } catch (e) {
     $("live").className = "dot off";
     if (!quiet) $("view").replaceChildren(el("div", { class: "empty" }, el("b", {}, "⚠️"), "Impossible de charger : " + e.message));
@@ -268,14 +264,20 @@ async function loadFeed(more) {
   const r = await api("/api/feed", { before });
   S.feed = more ? S.feed.concat(r.items) : r.items;
   S.feedEnd = r.items.length < 80;
-  if (S.screen === "feed") render();
+  if (S.screen === "history" && S.hist === "feed") render();
 }
 async function loadSection(name) {
+  if (!name) return;
   S.cache[name] = { loading: true };
-  if (S.screen === name) render();
+  if (onScreen(name)) render();
   try { S.cache[name] = await api("/api/section", { name }); }
   catch (e) { S.cache[name] = { ok: false, error: e.message }; }
-  if (S.screen === name) render();
+  if (onScreen(name)) render();
+}
+
+// La section « name » est-elle à l'écran (directement, ou dans Argent / Historique) ?
+function onScreen(name) {
+  return S.screen === name || (S.screen === "argent" && S.money === name) || (S.screen === "history" && S.hist === name);
 }
 
 async function forms() {
@@ -304,47 +306,39 @@ async function call(body) {
   catch (e) { haptic("error"); toast("Erreur : " + e.message); return { ok: false }; }
 }
 
-// ------------------------------------------------------------------ menu de gauche
-function drawer() {
+// ------------------------------------------------------------------ barre d'onglets du bas
+function bars() {
   const d = S.data;
-  const counts = d ? { home: d.routes.length || "", courses: d.pending.length || "", livreurs: d.livreurs.filter((l) => l.on_duty).length || "" } : {};
-  $("drawer").replaceChildren(...nodes(
-    el("div", { class: "me" }, el("b", {}, "Dispatch"), el("span", {}, d ? `${d.me.name} · ${d.me.dispatch ? "dispatch" : "franchisé"}` : "")),
-    SCREENS.filter((s) => !s.dispatch || (d && d.me.dispatch)).map((s) => [
-      s.key === "stock" || s.key === "bilan" ? el("div", { class: "sep" }) : null,
-      el("button", { class: "nav" + (S.screen === s.key ? " on" : ""), onclick: () => go(s.key) },
-        el("span", { class: "i" }, s.icon), s.label,
-        counts[s.key] ? el("span", { class: "n" + (s.key === "courses" ? " red" : "") }, counts[s.key]) : null)])));
+  const counts = d ? { courses: d.pending.length, livreurs: d.livreurs.filter((l) => l.on_duty).length } : {};
+  $("tabbar").replaceChildren(...TABS.map((t) => el("button", { class: "tab" + (S.tab === t.key ? " on" : ""), onclick: () => { tap(); go(t.key); } },
+    el("span", { class: "i" }, t.icon), t.label,
+    counts[t.key] ? el("span", { class: "n" + (t.key === "courses" ? "" : " soft") }, counts[t.key]) : null)));
+  const sub = !TABS.some((t) => t.key === S.screen);
+  $("back").classList.toggle("hidden", !sub);
+  if (tg) { if (sub || $("sheet").classList.contains("open")) tg.BackButton.show(); else tg.BackButton.hide(); }
 }
-function openDrawer() { tap(); $("drawer").classList.add("open"); $("drawer-bg").classList.add("open"); }
-function closeDrawer() { $("drawer").classList.remove("open"); $("drawer-bg").classList.remove("open"); }
-$("burger").addEventListener("click", openDrawer);
-$("drawer-bg").addEventListener("click", closeDrawer);
-let touchX = null;
-document.addEventListener("touchstart", (e) => { touchX = e.touches[0].clientX; }, { passive: true });
-document.addEventListener("touchend", (e) => {
-  if (touchX === null) return;
-  const dx = e.changedTouches[0].clientX - touchX;
-  if (touchX < 30 && dx > 60) openDrawer();
-  if ($("drawer").classList.contains("open") && dx < -60) closeDrawer();
-  touchX = null;
-}, { passive: true });
+$("back").addEventListener("click", () => { tap(); go("plus"); });
 
 function go(key) {
-  S.screen = key; S.open = null; S.q = ""; closeDrawer(); window.scrollTo(0, 0);
+  if (key === "home") { key = "courses"; S.seg = "live"; }       // anciens liens : « En direct »
+  if (["cash", "ravi", "bilan"].includes(key)) { S.money = key; key = "argent"; }
+  if (["feed", "actions"].includes(key)) { S.hist = key; key = "history"; }
+  S.screen = key; S.open = null; S.q = ""; window.scrollTo(0, 0);
+  S.tab = TABS.some((t) => t.key === key) ? key : "plus";
   $("title").textContent = SCREENS.find((s) => s.key === key).label;
-  if (key === "feed") loadFeed(false);
-  if (["stock", "cash", "products", "team", "ravi", "actions"].includes(key)) loadSection(key);
-  drawer(); render();
+  if (key === "argent") loadSection(S.money === "bilan" ? null : S.money);
+  if (key === "history") { if (S.hist === "feed") loadFeed(false); else loadSection("actions"); }
+  if (["stock", "products", "team"].includes(key)) loadSection(key);
+  bars(); render();
 }
 
 // ------------------------------------------------------------------ écrans
 function render() {
   if (!S.data) return;
-  const views = { home: viewHome, courses: viewCourses, livreurs: viewLivreurs, stock: viewStock, products: viewProducts,
-                  cash: viewCash, ravi: viewRavi, actions: viewActions, bilan: viewBilan, feed: viewFeed, team: viewTeam, plus: viewPlus };
+  const views = { courses: viewCourses, livreurs: viewLivreurs, argent: viewMoney, plus: viewPlusMenu, stock: viewStock,
+                  products: viewProducts, history: viewHistory, team: viewTeam, settings: viewPlus };
   const v = views[S.screen]();
-  const fab = ["home", "courses"].includes(S.screen) ? el("button", { class: "fab", onclick: newOrder }, "➕ Commande") : null;
+  const fab = S.screen === "courses" ? el("button", { class: "fab", onclick: newOrder }, "➕ Commande") : null;
   $("view").replaceChildren(...nodes(v, fab, el("div", { style: "height:70px" })));
 }
 
@@ -413,10 +407,13 @@ function routeCard(r) {
 
 function viewCourses() {
   const d = S.data;
-  const segs = [["pending", "À attribuer", d.pending.length], ["assigned", "En cours", d.assigned.length], ["delivered", "Livrées", d.delivered.length]];
+  const segs = [["live", "En direct", null], ["pending", "À attribuer", d.pending.length], ["assigned", "En cours", d.assigned.length],
+                ["delivered", "Livrées", d.delivered.length]];
   const wrap = el("div", {});
   wrap.append(el("div", { class: "seg" }, segs.map(([k, l, n]) =>
-    el("button", { class: S.seg === k ? "on" : "", onclick: () => { tap(); S.seg = k; S.open = null; render(); } }, `${l} · ${n}`))));
+    el("button", { class: S.seg === k ? "on" : "", onclick: () => { tap(); S.seg = k; S.open = null; render(); } },
+      l, el("small", {}, n === null ? "●" : n)))));
+  if (S.seg === "live") { wrap.append(viewHome()); return wrap; }
   // Entre franchisés on s'entraide : toutes les courses sont visibles ; « Les miennes » ne garde que les siennes.
   if (!d.me.dispatch) wrap.append(el("div", { class: "seg" },
     el("button", { class: S.mineOnly ? "" : "on", onclick: () => { S.mineOnly = false; render(); } }, "Toutes les courses"),
@@ -811,6 +808,34 @@ async function actionSheet(i) {
   }
 }
 
+function viewPlusMenu() {
+  const d = S.data;
+  return el("div", { class: "list", style: "margin-top:4px" },
+    el("div", { class: "card" }, el("b", {}, d.me.name), el("div", { class: "muted small" }, d.me.dispatch ? "Dispatch" : "Franchisé")),
+    el("div", { class: "card" }, PLUS.map((p) => el("button", { class: "cmd", onclick: () => { tap(); go(p.key); } },
+      el("span", { style: "font-size:22px" }, p.icon), el("span", { class: "grow" }, p.label, el("small", {}, p.about)),
+      el("span", { class: "muted" }, "›")))));
+}
+
+// Argent : caisse des livreurs, ravitailleur (dispatch) et bilan de la nuit au même endroit.
+function viewMoney() {
+  const segs = [["cash", "Caisse"], ...(S.data.me.dispatch ? [["ravi", "Ravitailleur"]] : []), ["bilan", "Bilan de la nuit"]];
+  if (!segs.some(([k]) => k === S.money)) S.money = "cash";
+  const head = el("div", { class: "seg" }, segs.map(([k, l]) => el("button", { class: S.money === k ? "on" : "",
+    onclick: () => { tap(); S.money = k; if (k !== "bilan") loadSection(k); render(); } }, l)));
+  const body = S.money === "ravi" ? viewRavi() : S.money === "bilan" ? viewBilan() : viewCash();
+  return el("div", {}, head, body);
+}
+
+// Historique : tous les avis, et (dispatch) les saisies à corriger.
+function viewHistory() {
+  const segs = [["feed", "🔔 Activité"], ...(S.data.me.dispatch ? [["actions", "⚡ Corriger une saisie"]] : [])];
+  if (!segs.some(([k]) => k === S.hist)) S.hist = "feed";
+  const head = el("div", { class: "seg" }, segs.map(([k, l]) => el("button", { class: S.hist === k ? "on" : "",
+    onclick: () => { tap(); S.hist = k; if (k === "feed") loadFeed(false); else loadSection("actions"); render(); } }, l)));
+  return el("div", {}, head, S.hist === "actions" ? viewActions() : viewFeed());
+}
+
 function viewBilan() {
   const t = S.data.totals;
   const wrap = el("div", { class: "list", style: "margin-top:4px" });
@@ -932,11 +957,11 @@ function openSheet(...kids) {
 }
 function closeSheet() {
   $("sheet").classList.remove("open"); $("sheet-bg").style.display = "none";
-  if (tg) tg.BackButton.hide();
+  bars();
   render();
 }
 $("sheet-bg").addEventListener("click", closeSheet);
-if (tg) tg.BackButton.onClick(() => { if ($("drawer").classList.contains("open")) closeDrawer(); else closeSheet(); });
+if (tg) tg.BackButton.onClick(() => { if ($("sheet").classList.contains("open")) closeSheet(); else go("plus"); });
 
 function pickLivreur(c) {
   const lvs = S.data.livreurs.filter((lv) => !c.livreur || lv.id !== c.livreur.id);
@@ -1276,9 +1301,9 @@ function userSheet(u, manage) {
     items.length ? items : el("div", { class: "muted" }, "Rien à modifier ici."));
 }
 
-drawer();
+bars();
 load(false);
-setInterval(() => { if (!document.hidden) { load(true); if (S.screen === "feed") loadFeed(false); } }, 10000);
+setInterval(() => { if (!document.hidden) { load(true); if (S.screen === "history" && S.hist === "feed") loadFeed(false); } }, 10000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(true); });
 </script>
 </body>
