@@ -838,3 +838,9 @@ simple qui respecte le mur de confidentialité (§12).
      (le catalogue reconnaît un nom contenu dans le texte) : refus, ou pire 27 unités. La vente est maintenant
      cherchée au premier nombre suivi exactement d'un produit du catalogue et d'un prix ; ce qui précède est
      l'adresse. Jamais un nom de livreur ; un produit inconnu reste bloqué et est signalé seul.
+
+183. **/ventes : le prénom du client devant l'adresse** (l'exploitant colle « Karim : 27 rue … 94360 1 [produit]
+     60€ » et devait effacer le prénom et les deux-points à chaque fois). Le prénom passait pour l'adresse et le
+     reste pour une vente illisible. Maintenant, si ce qui suit les deux-points contient une adresse (puis la vente,
+     ou la vente sur la ligne d'en dessous), le prénom est gardé entre parenthèses à la fin de l'adresse
+     (« 27 rue … 94360 (Karim) »). Mêmes garde-fous que la règle 182.

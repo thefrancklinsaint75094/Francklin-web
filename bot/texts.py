@@ -1667,7 +1667,7 @@ SALES_HELP = (
     "paye = 100</code>\n\n"
     "Chaque ligne : quantité, produit, prix total de la ligne (de 10 en 10 €, ou 0 si c'est offert). "
     "L'adresse est facultative : devant la vente (avec ou sans « : »), ou seule sur la ligne au-dessus "
-    "(avec le code postal ou « rue », « avenue »…). "
+    "(avec le code postal ou « rue », « avenue »…), précédée si tu veux du prénom du client (« Karim : 27 rue… »). "
     "<b>charge = …</b> et <b>paye = …</b> (motif facultatif après le montant) vont dans les dépenses du "
     "livreur du bloc. "
     "<b>Espèces par défaut</b> ; sinon écris « CB » ou « virement » au début de la ligne. "

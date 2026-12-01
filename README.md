@@ -274,7 +274,9 @@ Chaque ligne : quantité, produit (nom du catalogue ou alias), prix total de la 
 récap. Le bot montre l'aperçu (par livreur, totaux espèces / virement) ; **✅ Ajouter au tableau** écrit une
 ligne au statut OK par vente dans l'onglet de la nuit. **Adresse facultative** devant la vente, suivie de
 « : » (`12 rue de la Paix : 2 US 60`), **ou juste devant sans « : »** (`27 rue Marchand Orly 94360 1 US 60€` : la
-vente commence au nombre suivi d'un produit du catalogue et d'un prix), **ou seule sur la ligne au-dessus** de la vente, reconnue à son code postal
+vente commence au nombre suivi d'un produit du catalogue et d'un prix), **ou seule sur la ligne au-dessus** de la vente
+(le prénom du client peut la précéder : `Karim : 27 rue Marchand Orly 94360 1 US 60€`, gardé entre parenthèses
+à la fin de l'adresse), reconnue à son code postal
 ou à un mot de voie (rue, avenue, bd, place, villa…) ; une adresse sur deux lignes est recollée. Elle va dans la
 colonne Adresse ; sans adresse, « Récap ventes ». Une ligne « quantité produit prix » n'est jamais prise pour une
 adresse (un produit inconnu reste bloqué), et une adresse sans vente en dessous est signalée.
