@@ -884,3 +884,9 @@ simple qui respecte le mur de confidentialité (§12).
      Stock (ce qu'il a) et Caisse (son argent). La fiche réunit tout, avec les actions directes ; son stock et son
      argent sont lus pour lui seul (section `livreur` : une lecture de stock + la caisse), la fiche s'ouvre tout de
      suite et se complète quand le tableau répond (ou affiche un avertissement s'il ne répond pas).
+
+191. **Appli Dispatch : récap de ventes guidé, et vérifié pendant la frappe**. Le formulaire fabrique exactement le
+     texte de `/ventes` (même lecture, mêmes contrôles côté serveur) à partir de choix touchés : produits de la
+     liste, prix en boutons. Le mode « coller » interroge le serveur 0,45 s après la dernière frappe
+     (`sales_check`) et montre ✅ / ❌ par ligne, avec les mêmes raisons en clair que le chat. Un livreur par
+     formulaire (pour plusieurs livreurs d'un coup : coller une liste).

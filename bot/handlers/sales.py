@@ -95,6 +95,29 @@ async def prepare(text: str, night: str | None = None, start: str | None = None)
     return [], ready
 
 
+async def check(text: str) -> dict:
+    """Vérification pendant la frappe (appli) : l'état de chaque ligne — « livreur », « ok », « bad » (avec les
+    raisons en clair) ou « blank » — et le total de ce qui est bon. Rien n'est enregistré."""
+    livreurs = await db.list_users(role="livreur", status="active")
+    parsed = sales.parse(text, await sheets.load_catalog(), list(config.get().livreur_names), livreurs)
+    why: dict[int, list[str]] = {}
+    for e in parsed.errors:
+        m = re.match(r"^ligne (\d+) : ", e)
+        if m:
+            why.setdefault(int(m.group(1)), []).append(texts.sales_reason(e))
+    bad = {n for n, _, _ in parsed.bad}
+    heads = {sales._key(b.livreur) for b in parsed.blocks}
+    lines = []
+    for n, raw in enumerate((text or "").splitlines(), 1):
+        t = raw.strip()
+        state = ("blank" if not t else "bad" if n in bad else
+                 "livreur" if sales._key(t) in heads or sales._key(t.rstrip(":")) in heads else "ok")
+        lines.append({"n": n, "text": t, "state": state, "why": why.get(n, [])})
+    good = [line for b in parsed.blocks for line in b.lines]
+    return {"ok": True, "lines": lines, "count": len(good), "total": round(sum(float(x["x"]) for x in good), 2),
+            "expenses": sum(len(b.expenses) for b in parsed.blocks), "fatal": parsed.fatal}
+
+
 def merge(blocks: list[dict], more: list[dict]) -> list[dict]:
     """Lignes corrigées ajoutées au récap qui attend, livreur par livreur."""
     out = [{**b, "lines": list(b["lines"]), "expenses": list(b.get("expenses") or [])} for b in blocks]
