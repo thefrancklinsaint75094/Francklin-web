@@ -89,11 +89,18 @@ def _hm(value) -> str | None:
     return hhmm(ts) if ts else None
 
 
+PENDING_ALERT_MINUTES = 10   # une course à attribuer qui attend plus longtemps passe en rouge dans l'appli
+SUGGEST_MAX = 6              # livreur conseillé calculé pour les premières courses à attribuer seulement
+
+
 def _course(c: dict, users: dict, viewer: dict) -> dict:
     franchise = users.get(c.get("franchise_id"))
     livreur = users.get(c.get("livreur_id"))
     assigned = parse_ts(c.get("assigned_at")) if c.get("assigned_at") else None
+    eta = parse_ts(c.get("eta_at")) if c.get("eta_at") else None
     return {
+        "age": minutes_since(parse_ts(c["created_at"])) if c["status"] == "pending" and c.get("created_at") else None,
+        "late": max(0, minutes_since(eta)) if c["status"] == "assigned" and eta and eta < now_utc() else 0,
         "id": c["id"], "status": c["status"], "address": c.get("address"), "detail": c.get("address_detail"),
         "district": c.get("district"), "products": c.get("products"), "price": float(c.get("price") or 0),
         "requested_time": c.get("requested_time"), "eta": _hm(c.get("eta_at")), "created": _hm(c.get("created_at")),
@@ -158,7 +165,56 @@ async def board(viewer: dict) -> dict:
                    "per": sorted(per.values(), key=lambda r: (-r["n"], -r["total"], r["name"]))},
         "routes": _routes(assigned, livreurs, positions, users, viewer),
         "chapters": _chapters(viewer),
+        "alerts": {"pending_minutes": PENDING_ALERT_MINUTES},
+        "suggest": await _suggestions(pending[:SUGGEST_MAX]) if common.is_admin(viewer) else {},
     }
+
+
+def _option(o: dict) -> dict:
+    lv = o["user"]
+    return {**_who(lv), "busy": o.get("busy", 0), "km": round(o["m"] / 1000, 1) if o.get("m") is not None else None,
+            "minutes": round(transport.travel_minutes(o["m"], lv.get("transport_mode"))) if o.get("m") is not None else None,
+            "transport": transport.ICON.get(lv.get("transport_mode") or "", ""),
+            "v": [[v, ok] for v, ok in (o.get("v") or [])]}
+
+
+async def _suggestions(pending: list[dict]) -> dict[str, dict]:
+    """Livreur conseillé pour chaque course à attribuer (le 1er proposé : libre, le plus près, goûts) — sans lire
+    le tableau, pour rester rapide à chaque rafraîchissement ; le stock est vérifié au moment d'attribuer."""
+    out = {}
+    for c in pending:
+        try:
+            opts = await pick.options(c)
+        except Exception:  # noqa: BLE001 — une suggestion ne doit jamais casser l'écran
+            log.exception("Suggestion impossible pour #%s", c["id"])
+            continue
+        if opts:
+            out[str(c["id"])] = _option(opts[0])
+    return out
+
+
+async def suggest(course: dict) -> list[dict]:
+    """Livreurs classés pour une course (👤 Attribuer) : ceux qui ont tout en stock d'abord, puis stock inconnu,
+    puis ceux à qui il manque un produit ; à égalité, l'ordre du choix du franchisé (libres, plus proches, goûts)."""
+    import asyncio
+
+    from bot.services import stock
+
+    opts = await pick.options(course)
+    avail: dict = {}
+    if opts and stock.enabled():
+        try:
+            avail = await asyncio.wait_for(stock.availability(course, [o["user"] for o in opts]), 8)
+        except Exception:  # noqa: BLE001 — sans tableau, le classement reste celui des distances
+            avail = {}
+
+    def state(o) -> str:
+        missing = avail.get(o["user"]["id"])
+        return "unknown" if missing is None else "ok" if not missing else "missing"
+
+    ranked = sorted(opts, key=lambda o: {"ok": 0, "unknown": 1, "missing": 2}[state(o)])
+    return [{**_option(o), "stock": state(o),
+             "missing": [[p, q, have] for p, q, have in (avail.get(o["user"]["id"]) or [])]} for o in ranked]
 
 
 def _routes(assigned: list[dict], livreurs: list[dict], positions: dict, users: dict, viewer: dict) -> list[dict]:
@@ -227,6 +283,10 @@ async def _act(request: web.Request, admin: dict, body: dict) -> dict:
         done = await dispatch.apply_override(context, admin, kind, course["id"], body.get("payment"))
         return {"ok": done is not None,
                 "message": texts.d_override(kind, course["id"]) if done else "La course a changé entre-temps."}
+    if kind == "suggest":                               # livreurs classés pour 👤 Attribuer (stock compris)
+        if course is None or course["status"] not in ("pending", "assigned"):
+            return {"ok": False, "message": texts.COURSE_FINISHED}
+        return {"ok": True, "options": await suggest(course)}
     if kind == "assign":
         ok, text = await dispatch.assign_course(context, admin, int(body["course_id"]), str(body.get("livreur_id")))
         return {"ok": ok, "message": text or texts.ALREADY_HANDLED}

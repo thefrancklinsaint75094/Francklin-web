@@ -481,6 +481,17 @@ vraie appli dans Telegram, avec **4 onglets toujours visibles en bas** (un seul 
     estimation depuis sa position — puis « +2 à suivre » ; les livreurs libres ; toutes les livraisons en cours ;
   - **À attribuer / En cours / Livrées** : une course touchée → 👤 Attribuer, 📦 Livrée (espèces ou virement),
     🔄 changer de livreur, 🕐 heure, 📍 adresse (vérifiée avant), 🔁 rediffuser, ✏️ produits, 🗑 annuler.
+  - **Livreur conseillé** : chaque course à attribuer porte un bouton **⚡ Attribuer à …** (le premier du choix du
+    franchisé : libre, le plus près en temps de trajet, avec les goûts demandés) — un seul toucher. **👤 Attribuer**
+    classe tous les livreurs (⭐ conseillé en tête) : ceux qui ont **tout en stock** d'abord (d'après le tableau),
+    puis stock inconnu, puis ceux à qui il manque un produit (« ❌ manque X (0/1) »), avec libre / occupé, minutes
+    et km ; les autres (en pause…) en dessous.
+  - **Alertes** : une course à attribuer qui attend depuis 10 min ou plus, ou un livreur en retard sur son heure
+    d'arrivée, passe en **rouge** avec le compteur de minutes ; une nouvelle course à attribuer clignote et le
+    téléphone vibre.
+  - **🔎 Recherche** en haut : client, rue, numéro de course, livreur, franchisé (plusieurs mots possibles) — dans
+    toutes les courses de la nuit.
+  - Mise à jour **toute seule toutes les 6 secondes** (pas pendant que tu tapes).
 - **🛵 Livreurs** (pastille = livreurs en service) : service / pause d'un geste, position, adresse en cours. **Un
   livreur touché ouvre sa fiche**, tout au même endroit : statut et position, ses courses dans l'ordre (arrivée de
   celle en cours), **l'argent sur lui** (encaissé, charges, déjà remis) et **son stock** — lus pour lui seul dans le

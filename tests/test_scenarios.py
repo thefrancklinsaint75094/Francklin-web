@@ -4777,3 +4777,32 @@ async def test_app_livreur_card_section(h, monkeypatch):
     monkeypatch.setattr(sheets, "fetch_stock", no_sheet)
     card = await web.section("livreur", admin, {"id": l1["id"]})
     assert card["ok"] and card["items"] is None and card["error"]
+
+
+async def test_app_live_suggests_and_alerts(h, monkeypatch):
+    """Écran En direct : livreur conseillé pour chaque course à attribuer (libre et le plus proche), âge de la course
+    (rouge au-delà de 10 min), et classement complet pour 👤 Attribuer (stock compris, sans tableau : inconnu)."""
+    from aiohttp.test_utils import TestClient, TestServer
+
+    from bot import web
+
+    f1, _, (l1, l2) = await setup_network(h)
+    await go_on_duty(h, L1, FAR)                 # loin
+    await go_on_duty(h, L2, BASTILLE)            # ~1 km
+    await db.update_user(l1["id"], {"on_duty": True})
+    course = await order(h, F1, "rivoli")
+    admin = await db.get_user_by_tg(DISPATCH)
+    board = await web.board(admin)
+    pending = next(c for c in board["pending"] if c["id"] == course["id"])
+    assert pending["age"] == 0 and board["alerts"]["pending_minutes"] == 10
+    best = board["suggest"][str(course["id"])]
+    assert best["id"] == l2["id"] and best["busy"] == 0 and best["km"] is not None and best["minutes"] is not None
+    old = (now_utc() - timedelta(minutes=12)).isoformat()
+    await db._t("courses").update({"created_at": old}).eq("id", course["id"]).execute()
+    assert next(c for c in (await web.board(admin))["pending"] if c["id"] == course["id"])["age"] >= 12
+
+    async with TestClient(TestServer(web.build(h.app))) as client:
+        r = await (await client.post("/api/action", json={"type": "suggest", "course_id": course["id"]},
+                                     headers={"X-Init-Data": _init_data(DISPATCH)})).json()
+    assert r["ok"] and [o["id"] for o in r["options"]][:2] == [l2["id"], l1["id"]]
+    assert {o["stock"] for o in r["options"]} == {"unknown"}
