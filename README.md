@@ -487,6 +487,8 @@ vraie appli dans Telegram, avec **4 onglets toujours visibles en bas** (un seul 
 - **☰ Plus** : **📦 Stock** (box et livreurs), **🍾 Produits**, **🕘 Historique** (🔔 Activité : tous les avis ; ⚡
   Corriger une saisie, ci-dessous), **👥 Équipe**, **⚙️ Réglages et commandes**. Un sous-écran a un bouton « ‹ Plus »
   (et le bouton retour de Telegram).
+- **➕** (rond, en bas à droite, sur tous les écrans) : les saisies de tous les jours à deux touches — 📦 Nouvelle
+  commande, 🧮 Récap de ventes, 🧾 Charge / paye, 🔄 Recharger, 💶 Cash récupéré, ↔️ Transfert.
 - **⚡ Corriger une saisie** (Plus → Historique, dispatch) : tout ce qui a été saisi depuis le dernier reset, jour par jour — rechargements,
   reprises, cash récupéré et swipes, ventes de `/ventes`, dépenses des livreurs, argent du ravitailleur (filtres
   Tout / Recharg. / Ventes / Dépenses / Ravi). Une action touchée → **corriger** (livreur, box, produits et

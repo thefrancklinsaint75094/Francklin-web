@@ -875,3 +875,7 @@ simple qui respecte le mur de confidentialité (§12).
      bilan), Plus (stock, produits, historique = activité + corriger une saisie, équipe, réglages). Plus de menu à
      ouvrir : chaque écran courant est à un geste. Les anciens noms d'écran restent compris (« home », « cash »,
      « feed »… mènent au bon onglet).
+
+189. **Appli Dispatch : bouton ➕ sur tous les écrans**. Les saisies courantes (commande, récap de ventes, charge /
+     paye, rechargement, cash récupéré, transfert) étaient rangées dans des sous-menus différents ; elles sont
+     maintenant à deux touches de n'importe quel écran. « Nouvelle commande » n'apparaît que pour qui peut commander.
