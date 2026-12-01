@@ -178,6 +178,24 @@ select { width: 100%; font: inherit; color: var(--text); background: var(--soft)
 .row-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .row-actions .btn { flex: 1; min-width: 30%; }
 .loading { text-align: center; color: var(--muted); padding: 40px; }
+.sheet .chip { background: var(--soft); margin: 0 6px 6px 0; }
+.chip.on { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.picks { display: flex; flex-wrap: wrap; margin-top: 8px; }
+.sale { background: var(--soft); border-radius: 14px; padding: 10px; margin-top: 10px; }
+.sale .chip { background: var(--card); }
+.sale .chip.on { background: var(--accent); color: var(--accent-text); }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper b { min-width: 26px; text-align: center; font-size: 18px; }
+.stepper .icon-btn { background: var(--card); font-size: 20px; }
+.sale select, .sale input { background: var(--card); }
+.sale .toggle { background: var(--card); margin-top: 8px; }
+.sale .toggle button.on { background: var(--soft); }
+.chk { display: flex; gap: 8px; font-size: 13px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.chk:last-child { border-bottom: 0; }
+.chk .t { flex: 1; min-width: 0; word-break: break-word; }
+.chk.bad .t { color: var(--red); font-weight: 600; }
+.chk small { display: block; color: var(--red); font-weight: 400; }
+.sumup { margin-top: 10px; font-weight: 600; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -1138,6 +1156,7 @@ async function twoStep(kind, title, build) {
   openSheet(el("h3", {}, title), el("div", { class: "result" }, safeHtml(r.html)),
     el("button", { class: "btn main full", onclick: async () => {
       const done = await call(Object.assign({ type: kind + "_commit" }, extra));
+      if (kind === "sales" && done.ok) S.salesDraft = "";
       showResult(title, done.html || done.message, done.ok, () => { load(true); S.cache = {}; if (done.todo) salesForm(done.todo); });
     } }, "✅ Enregistrer"),
     el("button", { class: "btn full", onclick: closeSheet }, "Annuler"));
@@ -1216,13 +1235,123 @@ async function expenseForm(preset) {
     } }, "Enregistrer"));
 }
 
-// Récap de ventes (même format que /ventes).
-function salesForm(todo) {
-  const input = el("textarea", { rows: "8", placeholder: "Livreur A\n12 rue de la Paix 75002 : 2 produit 60\ncharge = 20 essence\n\nLivreur B\n…" });
-  if (typeof todo === "string") input.value = todo;
-  openSheet(el("h3", {}, typeof todo === "string" ? "✏️ Lignes à corriger" : "🧮 Récap de ventes"),
-    el("p", {}, typeof todo === "string" ? "Les bonnes lignes sont ajoutées. Corrige celles-ci puis « Voir le récap »." : "Même écriture que /ventes : un bloc par livreur, une ligne par vente (adresse : quantité produit prix), charge = …, paye = …"),
-    input, el("button", { class: "btn main full", onclick: () => twoStep("sales", "🧮 Récap de ventes", () => input.value.trim() ? input.value : null) }, "Voir le récap"));
+// Récap de ventes : formulaire guidé (zéro faute possible) ou liste collée, vérifiée ligne par ligne pendant la frappe.
+async function salesForm(todo) {
+  const f = await forms();
+  const fixing = typeof todo === "string";
+  let mode = fixing ? "paste" : (S.salesMode || "form");
+  const body = el("div", {});
+  const draw = () => { S.salesMode = mode; body.replaceChildren(mode === "form" ? salesGuided(f) : salesPaste(fixing ? todo : S.salesDraft || "")); };
+  openSheet(el("h3", {}, fixing ? "✏️ Lignes à corriger" : "🧮 Récap de ventes"),
+    fixing ? el("p", {}, "Les bonnes lignes sont ajoutées. Corrige celles-ci (✅ / ❌ en direct), puis « Voir le récap ».") : null,
+    fixing ? null : toggleOf([["form", "📝 Formulaire"], ["paste", "📋 Coller une liste"]], mode, (k) => { mode = k; draw(); }),
+    body);
+  draw();
+}
+
+// Mode formulaire : un livreur, puis chaque vente en touchant (produit de la liste, − / +, prix en boutons).
+function salesGuided(f) {
+  let livreur = f.livreurs.includes(S.salesLv) ? S.salesLv : "";
+  const sales = [], spent = [];
+  const sum = el("div", { class: "sumup" });
+  const refresh = () => {
+    const ok = sales.filter((v) => v.p && v.x !== null);
+    sum.textContent = ok.length ? `Total : ${eur(ok.reduce((t, v) => t + v.x, 0))} · ${plural(ok.length, "vente")}` : "";
+  };
+  const pick = el("div", { class: "picks" });
+  const drawWho = () => pick.replaceChildren(...f.livreurs.map((n) => el("button", { class: "chip" + (n === livreur ? " on" : ""),
+    onclick: () => { tap(); livreur = n; S.salesLv = n; drawWho(); } }, n)));
+  drawWho();
+  const list = el("div", {}), extra = el("div", {});
+  const addSale = () => {
+    const v = { addr: "", p: "", q: 1, x: null, pay: "especes" };
+    const prod = select(f.products, "", "Produit…");
+    prod.addEventListener("change", () => { v.p = prod.value; refresh(); });
+    const qn = el("b", {}, "1");
+    const step = (d) => { v.q = Math.min(999, Math.max(1, v.q + d)); qn.textContent = v.q; tap(); };
+    const custom = textInput({ type: "number", min: "0", step: "10", inputmode: "numeric", placeholder: "autre €", style: "width:90px" });
+    const chips = [20, 30, 40, 50, 60, 70, 80, 100].map((p) => el("button", { class: "chip", onclick: () => { v.x = p; custom.value = ""; mark(); } }, p + " €"));
+    const mark = () => { chips.forEach((c, k) => c.classList.toggle("on", v.x === [20, 30, 40, 50, 60, 70, 80, 100][k])); refresh(); };
+    custom.addEventListener("input", () => { v.x = custom.value === "" ? null : Math.max(0, parseFloat(custom.value) || 0); mark(); });
+    const addr = textInput({ placeholder: "Adresse (facultatif) — ex. Karim : 27 rue X 94360", maxlength: "150" });
+    addr.addEventListener("input", () => { v.addr = addr.value; });
+    const card = el("div", { class: "sale" },
+      el("div", { class: "row" }, el("div", { class: "grow" }, prod),
+        el("button", { class: "x", onclick: () => { card.remove(); sales.splice(sales.indexOf(v), 1); refresh(); } }, "✕")),
+      el("div", { class: "row", style: "margin-top:8px" }, el("span", { class: "muted small grow" }, "Quantité"),
+        el("div", { class: "stepper" }, el("button", { class: "icon-btn", onclick: () => step(-1) }, "−"), qn,
+          el("button", { class: "icon-btn", onclick: () => step(1) }, "+"))),
+      el("div", { class: "muted small", style: "margin-top:8px" }, "Prix (total de la ligne)"),
+      el("div", { class: "picks", style: "margin-top:4px" }, chips, custom),
+      toggleOf([["especes", "💵 Espèces"], ["virement", "💳 CB / virement"]], "especes", (k) => { v.pay = k; }),
+      el("div", { style: "margin-top:8px" }, addr));
+    sales.push(v); list.append(card); refresh();
+  };
+  const addSpent = () => {
+    const e = { k: "charges", x: "", m: "" };
+    const amount = textInput({ type: "number", min: "0", inputmode: "decimal", placeholder: "Montant €" });
+    amount.addEventListener("input", () => { e.x = amount.value; });
+    const motif = textInput({ placeholder: "Motif (facultatif)", maxlength: "80" });
+    motif.addEventListener("input", () => { e.m = motif.value; });
+    const card = el("div", { class: "sale" },
+      el("div", { class: "row" }, el("div", { class: "grow" }, toggleOf([["charges", "🧾 Charge"], ["paye", "💸 Paye"]], "charges", (k) => { e.k = k; })),
+        el("button", { class: "x", onclick: () => { card.remove(); spent.splice(spent.indexOf(e), 1); } }, "✕")),
+      el("div", { class: "row", style: "margin-top:8px" }, el("div", { style: "width:120px" }, amount), el("div", { class: "grow" }, motif)));
+    spent.push(e); extra.append(card);
+  };
+  addSale();
+  const build = () => {
+    if (!livreur) { toast("Choisis le livreur."); return null; }
+    const lines = [livreur];
+    for (const v of sales) {
+      if (!v.p && v.x === null) continue;
+      if (!v.p) { toast("Choisis le produit de chaque vente."); return null; }
+      if (v.x === null) { toast(`Choisis le prix pour ${v.p}.`); return null; }
+      const addr = v.addr.trim().replace(/\s+/g, " ");
+      lines.push(`${addr ? addr + " : " : ""}${v.pay === "virement" ? "CB " : ""}${v.q} ${v.p} ${v.x}`);
+    }
+    for (const e of spent) {
+      if (!(parseFloat(String(e.x).replace(",", ".")) > 0)) continue;
+      lines.push(`${e.k === "paye" ? "paye" : "charge"} = ${String(e.x).replace(",", ".")}${e.m.trim() ? " " + e.m.trim() : ""}`);
+    }
+    if (lines.length === 1) { toast("Ajoute au moins une vente, une charge ou une paye."); return null; }
+    return lines.join("\n");
+  };
+  return el("div", {},
+    el("div", { class: "field" }, el("span", {}, "Livreur"), pick),
+    list, el("button", { class: "btn full", onclick: () => { tap(); addSale(); } }, "➕ Une vente"),
+    extra, el("button", { class: "btn full", onclick: () => { tap(); addSpent(); } }, "🧾 Une charge / paye"),
+    sum,
+    el("button", { class: "btn main full", onclick: () => twoStep("sales", "🧮 Récap de ventes", build) }, "Voir le récap"));
+}
+
+// Mode « coller ma liste » : chaque ligne passe au ✅ ou au ❌ (avec la raison) pendant la frappe.
+function salesPaste(initial) {
+  const input = el("textarea", { rows: "8", placeholder: "Livreur A\nKarim : 27 rue X 94360 2 produit 60\ncharge 20 essence\n\nLivreur B\n…" });
+  input.value = initial || "";
+  const out = el("div", {});
+  let timer = null, seq = 0;
+  const run = async () => {
+    S.salesDraft = input.value;
+    const mine = ++seq;
+    if (!input.value.trim()) { out.replaceChildren(); return; }
+    const r = await api("/api/action", { type: "sales_check", text: input.value }).catch(() => null);
+    if (mine !== seq || !r || !r.ok) return;
+    const icon = { livreur: "👤", ok: "✅", bad: "❌" };
+    const shown = r.lines.filter((x) => x.state !== "blank");
+    const bad = shown.filter((x) => x.state === "bad" && x.why.length).length;
+    out.replaceChildren(
+      el("div", { class: "sumup" }, (r.count ? `✅ ${plural(r.count, "vente")} prête${r.count > 1 ? "s" : ""} · ${eur(r.total)}` : "Aucune vente prête")
+        + (r.expenses ? ` · ${r.expenses} charge${r.expenses > 1 ? "s" : ""} / paye` : "") + (bad ? ` · ❌ ${plural(bad, "erreur")}` : "")),
+      el("div", { class: "card", style: "background:var(--soft); margin-top:8px" }, shown.map((x) =>
+        el("div", { class: "chk " + x.state }, el("span", {}, icon[x.state]),
+          el("div", { class: "t" }, x.text, x.why.map((w) => el("small", {}, "↳ " + w)))))));
+  };
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 450); });
+  if (input.value.trim()) run();
+  setTimeout(() => input.focus(), 250);
+  return el("div", { style: "margin-top:10px" }, input, out,
+    el("button", { class: "btn main full", onclick: () => twoStep("sales", "🧮 Récap de ventes", () => input.value.trim() ? input.value : null) }, "Voir le récap"));
 }
 
 // Résultats lus dans le chat (débrief, synchro, récap, fin de service) : affichés ici.

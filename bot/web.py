@@ -285,6 +285,12 @@ async def _act(request: web.Request, admin: dict, body: dict) -> dict:
         return await _edit(context, admin, kind, body, course)
     if kind in TEXT_FORMS:
         return await _text_form(context, admin, kind, body)
+    if kind == "sales_check":                           # récap de ventes vérifié pendant la frappe
+        from bot.handlers import sales
+
+        if not common.is_admin(admin):
+            return {"ok": False, "message": texts.NOT_FOR_YOU}
+        return await sales.check(str(body.get("text") or "")[:6000])
     if kind == "expense":
         return await _expense(context, admin, body)
     if kind in USER_ACTIONS:

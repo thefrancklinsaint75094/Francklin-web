@@ -245,3 +245,26 @@ def test_preview_with_expenses():
     text = texts.sales_preview(blocks, "Lundi").replace("\xa0", " ")
     assert "🧾 Charge 20 € — essence\n💸 Paye 100 €" in text
     assert "Dépenses : 🧾 Charge 20 € · 💸 Paye 100 €" in text and "Total :" not in text
+
+
+async def test_check_marks_each_line(monkeypatch):
+    """Vérification pendant la frappe : chaque ligne avec son état et ses raisons en clair."""
+    from bot import config, db
+    from bot.handlers import sales as h
+    from bot.services import sheets
+
+    async def users(**kw):
+        return USERS
+
+    async def catalog():
+        return CAT
+
+    monkeypatch.setattr(db, "list_users", users)
+    monkeypatch.setattr(sheets, "load_catalog", catalog)
+    import dataclasses
+
+    config.set_config(dataclasses.replace(config.get(), livreur_names=tuple(NAMES)))
+    out = await h.check("Livreur A\n2 US 60\n\n1 KT 30\nCB 1 DIV 40")
+    assert [(x["state"], x["why"]) for x in out["lines"]] == [
+        ("livreur", []), ("ok", []), ("blank", []), ("bad", ["« KT » n'est pas dans le catalogue des produits"]), ("ok", [])]
+    assert (out["count"], out["total"]) == (2, 100.0)

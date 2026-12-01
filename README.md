@@ -494,6 +494,11 @@ vraie appli dans Telegram, avec **4 onglets toujours visibles en bas** (un seul 
   (et le bouton retour de Telegram).
 - **➕** (rond, en bas à droite, sur tous les écrans) : les saisies de tous les jours à deux touches — 📦 Nouvelle
   commande, 🧮 Récap de ventes, 🧾 Charge / paye, 🔄 Recharger, 💶 Cash récupéré, ↔️ Transfert.
+- **🧮 Récap de ventes** dans l'appli, deux modes : **📝 Formulaire** (le livreur d'un toucher, puis pour chaque
+  vente le produit dans la liste, la quantité avec − / +, le prix en boutons 20 à 100 € ou « autre », espèces ou CB,
+  l'adresse facultative ; charges et payes ; total en direct — zéro faute possible) ou **📋 Coller une liste** (même
+  écriture que `/ventes`), **vérifiée pendant la frappe** : chaque ligne passe au ✅ ou au ❌ avec la raison en
+  clair, et le total de ce qui est prêt s'affiche avant même d'envoyer (action `sales_check`, rien n'est enregistré).
 - **⚡ Corriger une saisie** (Plus → Historique, dispatch) : tout ce qui a été saisi depuis le dernier reset, jour par jour — rechargements,
   reprises, cash récupéré et swipes, ventes de `/ventes`, dépenses des livreurs, argent du ravitailleur (filtres
   Tout / Recharg. / Ventes / Dépenses / Ravi). Une action touchée → **corriger** (livreur, box, produits et
