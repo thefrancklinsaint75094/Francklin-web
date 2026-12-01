@@ -1698,6 +1698,32 @@ def sales_errors(errors: list[str]) -> str:
     return "\n".join(lines)
 
 
+def sales_partial(errors: list[str], todo: str, app: bool = False) -> str:
+    """Récap en partie bon : les lignes fausses, et comment les renvoyer corrigées."""
+    lines = ["", "⚠️ <b>À corriger</b> (pas dans le récap ci-dessus) :"]
+    lines += [f"• {esc(e)}" for e in errors[:10]]
+    if app:
+        lines += ["", "✅ ajoute les bonnes lignes ; les lignes à corriger s'affichent ensuite, prêtes à corriger."]
+    else:
+        lines += ["", "Corrige et renvoie seulement ces lignes, je les ajoute au récap :", f"<code>{esc(todo)}</code>",
+                  "", "Ou ✅ tout de suite pour les bonnes lignes, et renvoie les corrigées après."]
+    return "\n".join(lines)
+
+
+def sales_after_partial(todo: str) -> str:
+    return ("\n\n✏️ Il reste ces lignes à corriger. Renvoie-les corrigées (même onglet) :\n"
+            f"<code>{esc(todo)}</code>")
+
+
+def sales_fix_errors(errors: list[str]) -> str:
+    lines = ["⚠️ Toujours pas bon, rien n'est ajouté au récap :"]
+    lines += [f"• {esc(e)}" for e in errors[:10]]
+    lines += ["", "Corrige et renvoie ces lignes, ou ✅ sur le récap au-dessus pour ajouter déjà les bonnes."]
+    return "\n".join(lines)
+
+
+SALES_FIX_EMPTY = ("Je n'ai trouvé aucune vente dans ton message. Renvoie les lignes corrigées, ou ✅ sur le récap "
+                   "au-dessus pour ajouter déjà les bonnes (❌ pour tout annuler).")
 SALES_EXPENSE_LABEL = {"charges": "🧾 Charge", "paye": "💸 Paye"}
 
 

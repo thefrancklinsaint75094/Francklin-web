@@ -175,6 +175,31 @@ def test_preview_shows_included_products():
     assert "💵 2 US — 100 €\n💵 1 DIV — compris ci-dessus" in text and "offert" not in text
 
 
+def test_parse_keeps_good_lines_and_lists_the_bad_ones():
+    text = ("Livreur A\n2 US 60\nKarim : 27 rue X 94360 1 KT 50\n8 av. Foch 94000\n1 KT 30\n1 DIV 40\n\n"
+            "Livreur Z\n1 US 30\n\nb\n1 MSX 65\n5 rue Y\n1 US 50")
+    out = sales.parse(text, CAT, NAMES, USERS)
+    assert out.errors == ["ligne 3 : produit inconnu « KT »", "ligne 5 : produit inconnu « KT »",
+                          "ligne 8 : livreur inconnu « Livreur Z »",
+                          "ligne 9 : écris d'abord le nom du livreur (ex. « Livreur A »)",
+                          "ligne 12 : prix 65 € — les prix vont de 10 en 10 €"]
+    assert not out.fatal
+    assert [(b.livreur, [line["p"] for line in b.lines]) for b in out.blocks] == [
+        ("Livreur A", ["US", "DIV"]), ("Livreur B", ["US"])]
+    # Les lignes à réécrire, sous le nom de leur livreur (l'adresse au-dessus d'une vente fausse comprise).
+    assert out.todo() == ("Livreur A\nKarim : 27 rue X 94360 1 KT 50\n8 av. Foch 94000\n1 KT 30\n"
+                          "Livreur Z\n1 US 30\n\nLivreur B\n1 MSX 65")
+    assert out.start() is None
+
+
+def test_parse_corrected_lines_without_the_livreur_name():
+    out = sales.parse("Karim : 27 rue X 94360 1 US 50\n1 DIV 30", CAT, NAMES, USERS, start="Livreur A")
+    assert out.errors == [] and out.blocks[0].livreur == "Livreur A"
+    assert [line["p"] for line in out.blocks[0].lines] == ["US", "DIV"]
+    one = sales.parse("Livreur A\n2 US 60\n1 KT 30\n1 KT 40", CAT, NAMES, USERS)
+    assert one.start() == "Livreur A" and one.todo() == "Livreur A\n1 KT 30\n1 KT 40"
+
+
 def test_parse_charges_and_paye():
     text = ("Livreur A\n12 rue X : 2 US 100\ncharge = 20 essence\nPaye 100\nCharges: 15,5 € - parking\n"
             "5 rue Y : 1 MSX 50 paye = 30\nb\npayé=40")

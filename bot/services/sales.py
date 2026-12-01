@@ -98,6 +98,23 @@ class Block:
 class Parsed:
     blocks: list[Block] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    bad: list[tuple[int, str | None, str]] = field(default_factory=list)   # (ligne, livreur, texte) à réécrire
+    fatal: bool = False                                                    # erreur sans ligne : rien n'est gardé
+
+    def todo(self) -> str:
+        """Les lignes à réécrire, chacune sous le nom de son livreur, prêtes à corriger et renvoyer."""
+        out, last = [], object()
+        for _, livreur, raw in sorted(self.bad):
+            if livreur != last and livreur is not None:
+                out += ([""] if out else []) + [livreur]
+            last = livreur
+            out.append(raw)
+        return "\n".join(out)
+
+    def start(self) -> str | None:
+        """Le livreur des lignes à réécrire, s'il n'y en a qu'un (elles peuvent revenir sans son nom)."""
+        names = {livreur for _, livreur, _ in self.bad}
+        return names.pop() if len(names) == 1 else None
 
     @property
     def count(self) -> int:
@@ -297,22 +314,40 @@ def split_inline_address(line: str, catalog, names: list[str], users: list[dict]
     return next(((head, sale) for head, sale, _ in splits if looks_like_address(head)), None)
 
 
-def parse(text: str, catalog, names: list[str], users: list[dict]) -> Parsed:
+def parse(text: str, catalog, names: list[str], users: list[dict], start: str | None = None) -> Parsed:
+    """start : livreur déjà connu (lignes corrigées renvoyées seules, sans son nom au-dessus)."""
     out = Parsed()
     current: Block | None = None
-    pending: tuple[int, str] | None = None   # adresse seule sur sa ligne, pour la vente de la ligne suivante
+    if start:
+        name, user = resolve_livreur(start, names, users)
+        if name:
+            current = Block(name, user)
+            out.blocks.append(current)
+    pending: tuple[int, str, int] | None = None   # adresse seule (1re ligne, texte, dernière ligne), pour la vente suivante
+    raws = (text or "").splitlines()
+    held_by: str | None = None              # livreur du bloc de l'adresse en attente
+    unused_count = [0]                       # erreurs « adresse sans vente » (lignes déjà notées à réécrire)
+
+    def bad(first: int, last: int, livreur: str | None) -> None:
+        """Lignes à réécrire (de first à last) : renvoyées seules, avec le nom du livreur au-dessus."""
+        for k in range(first, last + 1):
+            if raws[k - 1].strip() and all(b[0] != k for b in out.bad):
+                out.bad.append((k, livreur, raws[k - 1].strip()))
 
     def unused() -> None:
         nonlocal pending
         if pending:
             out.errors.append(f"ligne {pending[0]} : adresse « {pending[1]} » sans vente en dessous "
                               "(ex. 12 rue de la Paix 75002, puis 2 US 60)")
+            bad(pending[0], pending[2], held_by)
+            unused_count[0] += 1
         pending = None
 
-    for n, raw in enumerate((text or "").splitlines(), 1):
+    def step(n: int, raw: str) -> None:
+        nonlocal current, pending, held_by
         line = raw.strip()
         if not line or line.lower().startswith("/vente"):
-            continue
+            return
         expense, line = split_expense(unwrap(line))
         if expense is not None:
             if "bad" in expense:
@@ -322,7 +357,7 @@ def parse(text: str, catalog, names: list[str], users: list[dict]) -> Parsed:
             else:
                 current.expenses.append(expense)
             if not line:
-                continue
+                return
         address, sale = split_address(line)
         if address and not sale:                         # « Livreur A : »
             line = sale = address
@@ -343,8 +378,8 @@ def parse(text: str, catalog, names: list[str], users: list[dict]) -> Parsed:
                 address, sale = f"{inline[0]} ({client})", inline[1]
             elif looks_like_address(sale) and not _sale_shaped(sale, catalog):
                 unused()
-                pending = (n, f"{' '.join(sale.split())} ({client})")
-                continue
+                pending, held_by = (n, f"{' '.join(sale.split())} ({client})", n), current.livreur
+                return
         if address is None and current is not None:
             inline = split_inline_address(sale, catalog, names, users)   # « 12 rue X 75011 2 US 60 »
             if inline:
@@ -352,8 +387,8 @@ def parse(text: str, catalog, names: list[str], users: list[dict]) -> Parsed:
         if (address is None and current is not None and looks_like_address(sale)
                 and not _sale_shaped(sale, catalog)):   # adresse seule : elle va à la vente d'en dessous
             joined = f"{pending[1]}, {' '.join(sale.split())}" if pending else " ".join(sale.split())
-            pending = (pending[0] if pending else n, joined)
-            continue
+            pending, held_by = (pending[0] if pending else n, joined, n), current.livreur
+            return
         if address is None and pending and read_sale(split_payment(sale)[1], catalog):
             address = pending[1]
             pending = None
@@ -362,7 +397,7 @@ def parse(text: str, catalog, names: list[str], users: list[dict]) -> Parsed:
         if items:
             if current is None:
                 out.errors.append(f"ligne {n} : écris d'abord le nom du livreur (ex. « Livreur A »)")
-                continue
+                return
             ready, before = [], len(out.errors)
             for item in items:
                 match = catalog.match(item["name"]) if catalog else None
@@ -379,25 +414,35 @@ def parse(text: str, catalog, names: list[str], users: list[dict]) -> Parsed:
                                   **({"inc": True} if item.get("inc") else {})})
             if len(out.errors) == before:
                 current.lines.extend(ready)
-            continue
+            return
         if address:
             out.errors.append(f"ligne {n} : « {line} » — attendu : adresse : quantité, produit, prix "
                               "(ex. 12 rue de la Paix : 2 US 60)")
-            continue
+            return
         if pay is not None or rest[:1].isdigit():
             out.errors.append(f"ligne {n} : « {line} » — attendu : quantité, produit, prix "
                               "(ex. 2 US 60, ou CB 2 US 60)")
-            continue
+            return
         unused()
         name, user = resolve_livreur(line, names, users)
         if name is None:
             out.errors.append(f"ligne {n} : livreur inconnu « {line} »")
             current = None
-            continue
+            return
         current = Block(name, user)
         out.blocks.append(current)
+
+    for n, raw in enumerate(raws, 1):
+        before, dropped, held = len(out.errors), unused_count[0], pending
+        step(n, raw)
+        livreur = current.livreur if current else None      # « livreur inconnu » : aucun
+        if len(out.errors) - before - (unused_count[0] - dropped) > 0:   # erreur sur cette ligne
+            if held and pending is None and unused_count[0] == dropped:   # son adresse (ligne au-dessus) aussi
+                bad(held[0], held[2], livreur)
+            bad(n, n, livreur)
     unused()
     out.blocks = [b for b in out.blocks if b.lines or b.expenses]
     if out.count + out.expense_count > MAX_LINES:
         out.errors.append(f"trop de lignes ({out.count + out.expense_count}) : envoie-les en plusieurs fois (au plus {MAX_LINES})")
+        out.fatal = True
     return out

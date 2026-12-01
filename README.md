@@ -290,7 +290,12 @@ d'une ligne de vente : `12 rue X : 2 US 100 charge = 20`) → dépense du livreu
 DÉPENSES LIVREURS de l'onglet (Charges / Paye, montant, motif), comme le bouton 🧾 Dépense. Elle compte dans
 sa caisse et dans le débrief, même pour un livreur des feuilles sans compte dans le bot. Ces ventes comptent dans le
 stock et la caisse du livreur comme des courses, et `/synchro` les renvoie. Une erreur (livreur ou produit
-inconnu, prix hors pas de 10 €, ligne mal écrite) est expliquée ligne par ligne et rien n'est ajouté.
+inconnu, prix hors pas de 10 €, ligne mal écrite) est expliquée ligne par ligne. **Les bonnes lignes ne sont
+pas perdues** : l'aperçu les montre, prêtes à ajouter, et liste à part les lignes à corriger, recopiées sous le nom
+de leur livreur, prêtes à copier. Renvoie seulement ces lignes corrigées (le nom du livreur peut être omis s'il
+n'y en a qu'un) : elles rejoignent le même récap. Ou ✅ tout de suite pour les bonnes, puis renvoie les corrigées.
+Dans l'appli, après ✅, les lignes à corriger reviennent seules dans le formulaire. Rien de bon dans le récap :
+rien n'est ajouté, comme avant.
 
 **Récap en retard** : `/ventes lundi` (ou `/vente lundi`, `/ventes dim`, `/ventes hier`), seul ou suivi du
 récap, envoie les ventes dans l'onglet de ce jour-là au lieu de la nuit en cours : la dernière nuit de ce
