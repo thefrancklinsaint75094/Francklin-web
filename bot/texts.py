@@ -5,6 +5,7 @@ Messages en HTML : tout texte venant d'un utilisateur passe par esc().
 from __future__ import annotations
 
 import html
+import re
 from decimal import Decimal, ROUND_HALF_UP
 
 ROLE_LABEL = {"franchise": "Franchisé", "livreur": "Livreur", "dispatch": "Dispatch", "ravitailleur": "Ravitailleur"}
@@ -1693,32 +1694,70 @@ def sales_bad_day(arg: str) -> str:
 
 def sales_errors(errors: list[str]) -> str:
     lines = ["⚠️ Je n'ai pas tout compris, rien n'est ajouté :"]
-    lines += [f"• {esc(e)}" for e in errors[:10]]
+    lines += [f"• ligne {m.group(1)} : {esc(sales_reason(e))}" if (m := _LINE_ERROR.match(e)) else f"• {esc(e)}"
+              for e in errors[:10]]
     lines += ["", "Corrige et renvoie le récap entier (ou /ventes pour revoir l'exemple)."]
     return "\n".join(lines)
 
 
-def sales_partial(errors: list[str], todo: str, app: bool = False) -> str:
-    """Récap en partie bon : les lignes fausses, et comment les renvoyer corrigées."""
-    lines = ["", "⚠️ <b>À corriger</b> (pas dans le récap ci-dessus) :"]
-    lines += [f"• {esc(e)}" for e in errors[:10]]
+_REASONS = (
+    (re.compile(r"^produit inconnu « (.*) »$"), r"« \1 » n'est pas dans le catalogue des produits"),
+    (re.compile(r"^prix (.*) € — les prix vont de 10 en 10 €$"), r"prix \1 € : le prix doit être rond (10, 20, 30…)"),
+    (re.compile(r"^« .* » — attendu : adresse : .*$"), "pas compris : écris l'adresse, puis quantité, produit, prix"),
+    (re.compile(r"^« .* » — attendu : .*$"), "pas compris : écris quantité, produit, prix (ex. 2 US 60)"),
+    (re.compile(r"^livreur inconnu « (.*) »$"), r"« \1 » : livreur inconnu, vérifie son nom"),
+    (re.compile(r"^écris d'abord le nom du livreur.*$"), "pas de livreur au-dessus : écris d'abord son nom"),
+    (re.compile(r"^adresse « .* » sans vente en dessous.*$"), "adresse sans vente : ajoute la ligne quantité, produit, prix"),
+    (re.compile(r"^« .* » — montant à 0$"), "montant à 0"),
+)
+_LINE_ERROR = re.compile(r"^ligne (\d+) : (.*)$")
+
+
+def sales_reason(error: str) -> str:
+    """« produit inconnu « KT » » → « « KT » n'est pas dans le catalogue des produits » (sans le numéro de ligne)."""
+    m = _LINE_ERROR.match(error)
+    text = m.group(2) if m else error
+    for pattern, repl in _REASONS:
+        if pattern.match(text):
+            return pattern.sub(repl, text)
+    return text
+
+
+def sales_fix(fix: list[dict], todo: str, app: bool = False) -> str:
+    """Les lignes à corriger, groupées (l'adresse avec sa vente, un livreur inconnu avec ses lignes), chaque groupe
+    avec sa raison juste en dessous, puis le bloc à copier."""
+    groups: list[dict] = []
+    carry: list[str] = []                                # adresse au-dessus d'une vente fausse
+    for f in fix:
+        if not f["why"] and f.get("livreur") is None and groups and not carry:
+            groups[-1]["lines"].append(f["text"])        # ligne sous un livreur inconnu
+        elif not f["why"]:
+            carry.append(f["text"])
+        else:
+            groups.append({"lines": carry + [f["text"]], "why": f["why"]})
+            carry = []
+    if carry:
+        groups.append({"lines": carry, "why": []})
+    n = sum(len(g["why"]) for g in groups)
+    lines = [f"✏️ <b>{plural(n, 'erreur')} à corriger</b> — ces lignes ne sont pas encore ajoutées :", ""]
+    for g in groups:
+        lines += [("• " if k == 0 else "   ") + esc(text) for k, text in enumerate(g["lines"])]
+        lines += [f"   ↳ ❌ {esc(sales_reason(w))}" for w in g["why"]]
+        lines.append("")
     if app:
-        lines += ["", "✅ ajoute les bonnes lignes ; les lignes à corriger s'affichent ensuite, prêtes à corriger."]
+        lines.append("👉 Après ✅, elles reviennent seules dans le formulaire pour les corriger.")
     else:
-        lines += ["", "Corrige et renvoie seulement ces lignes, je les ajoute au récap :", f"<code>{esc(todo)}</code>",
-                  "", "Ou ✅ tout de suite pour les bonnes lignes, et renvoie les corrigées après."]
+        lines += ["👉 Copie ce bloc, corrige-le et renvoie-le ici :", f"<pre>{esc(todo)}</pre>"]
     return "\n".join(lines)
 
 
-def sales_after_partial(todo: str) -> str:
-    return ("\n\n✏️ Il reste ces lignes à corriger. Renvoie-les corrigées (même onglet) :\n"
-            f"<code>{esc(todo)}</code>")
+SALES_FIX_LEFT = "\n\n✏️ Il reste des lignes à corriger : renvoie-les corrigées (le bloc à copier est juste en dessous)."
 
 
 def sales_fix_errors(errors: list[str]) -> str:
-    lines = ["⚠️ Toujours pas bon, rien n'est ajouté au récap :"]
-    lines += [f"• {esc(e)}" for e in errors[:10]]
-    lines += ["", "Corrige et renvoie ces lignes, ou ✅ sur le récap au-dessus pour ajouter déjà les bonnes."]
+    lines = ["⚠️ <b>Toujours pas bon</b> : rien n'est ajouté au récap.", ""]
+    lines += [f"• {esc(sales_reason(e))}" for e in errors[:10]]
+    lines += ["", "Corrige et renvoie ces lignes, ou appuie sur ✅ sur le récap au-dessus pour ajouter déjà les bonnes."]
     return "\n".join(lines)
 
 
@@ -1727,8 +1766,8 @@ SALES_FIX_EMPTY = ("Je n'ai trouvé aucune vente dans ton message. Renvoie les l
 SALES_EXPENSE_LABEL = {"charges": "🧾 Charge", "paye": "💸 Paye"}
 
 
-def sales_preview(blocks: list[dict], tab: str, done: bool = False) -> str:
-    head = "🧾 <b>Ventes ajoutées" if done else "🧾 <b>Ventes à ajouter"
+def sales_preview(blocks: list[dict], tab: str, done: bool = False, partial: bool = False) -> str:
+    head = "🧾 <b>Ventes ajoutées" if done else "✅ <b>Prêt à ajouter" if partial else "🧾 <b>Ventes à ajouter"
     lines = [f"{head} — onglet {esc(tab)}</b>"]
     totals = {"especes": 0.0, "virement": 0.0}
     spent = {"charges": 0.0, "paye": 0.0}
@@ -1753,7 +1792,10 @@ def sales_preview(blocks: list[dict], tab: str, done: bool = False) -> str:
     if any(spent.values()):
         lines += ([] if n else [""]) + [
             "Dépenses : " + " · ".join(f"{SALES_EXPENSE_LABEL[k]} {eur(v)}" for k, v in spent.items() if v)]
-    if not done:
+    if partial:
+        lines += ["", "👉 <b>✅ Ajouter</b> envoie ces ventes au tableau maintenant.",
+                  "✏️ Les lignes à corriger sont dans le message juste en dessous."]
+    elif not done:
         lines += ["", "Tout est bon ?"]
     return "\n".join(lines)
 

@@ -489,8 +489,10 @@ async def _text_form(context, admin: dict, kind: str, body: dict) -> dict:
     if errors or ready is None:
         return {"ok": False, "html": texts.sales_errors(errors) if errors else texts.SALES_EMPTY}
     if step == "prepare":
-        partial = texts.sales_partial(ready["errs"], ready["todo"], app=True) if ready.get("todo") else ""
-        return {"ok": True, "html": texts.sales_preview(ready["blocks"], ready["tab"]) + partial}
+        if ready.get("todo"):
+            return {"ok": True, "html": texts.sales_preview(ready["blocks"], ready["tab"]) + "\n\n"
+                    + texts.sales_fix(ready["fix"], ready["todo"], app=True)}
+        return {"ok": True, "html": texts.sales_preview(ready["blocks"], ready["tab"])}
     done, ok = await sales.commit(context, admin, ready)
     # Lignes fausses : l'appli les remet dans le formulaire, seules, pour les corriger.
     return {"ok": ok, "html": done, "todo": ready.get("todo")}

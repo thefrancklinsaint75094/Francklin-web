@@ -2403,7 +2403,7 @@ async def test_sales_recap_fills_the_sheet(h, monkeypatch):
     await h.text(DISPATCH, "/ventes")
     assert h.tg.last(DISPATCH).text == texts.SALES_HELP
     await h.text(DISPATCH, "Livreur 1\n2 US 65")
-    assert "prix 65 € — les prix vont de 10 en 10 €" in h.tg.last(DISPATCH).text
+    assert "prix 65 € : le prix doit être rond (10, 20, 30…)" in h.tg.last(DISPATCH).text
     await h.text(DISPATCH, "Livreur 1\n2 US 60\nCB 1 DIV 30\n\nLivreur 2\n1 us 30\n1 DIV 0")
     preview = h.tg.last(DISPATCH)
     text = preview.text.replace("\xa0", " ")
@@ -4674,10 +4674,12 @@ async def test_sales_recap_keeps_the_good_lines(h, monkeypatch):
 
     # 1. Lignes corrigées renvoyées avant ✅ : ajoutées au même récap.
     await h.text(DISPATCH, "/ventes\nLivreur 1\n2 US 60\nKarim : 27 rue X 94360 1 KT 50\n1 DIV 30")
-    preview = h.tg.last(DISPATCH)
+    preview, fix = h.tg.inbox(DISPATCH)[-2], h.tg.last(DISPATCH)          # 2 messages : prêt, puis à corriger
     text = preview.text.replace("\xa0", " ")
-    assert "💵 2 US — 60 €" in text and "💵 1 DIV — 30 €" in text and "À corriger" in text
-    assert "produit inconnu « KT »" in text and "Livreur 1\nKarim : 27 rue X 94360 1 KT 50" in text
+    assert "Prêt à ajouter" in text and "💵 2 US — 60 €" in text and "💵 1 DIV — 30 €" in text and "KT" not in text
+    assert [label for label, _ in preview.buttons] == ["✅ Ajouter les lignes prêtes", "❌ Tout annuler"]
+    assert "1 erreur à corriger" in fix.text and "« KT » n'est pas dans le catalogue" in fix.text
+    assert "<pre>Livreur 1\nKarim : 27 rue X 94360 1 KT 50</pre>" in fix.text and not fix.buttons
     await h.text(DISPATCH, "Karim : 27 rue X 94360 1 US 50")           # sans le nom du livreur
     merged = h.tg.last(DISPATCH)
     text = merged.text.replace("\xa0", " ")
@@ -4689,10 +4691,11 @@ async def test_sales_recap_keeps_the_good_lines(h, monkeypatch):
 
     # 2. ✅ d'abord (les bonnes lignes), puis les corrigées.
     await h.text(DISPATCH, "/ventes\nLivreur 2\n1 US 30\n1 KT 40")
-    preview = h.tg.last(DISPATCH)
+    preview = h.tg.inbox(DISPATCH)[-2]
+    assert "<pre>Livreur 2\n1 KT 40</pre>" in h.tg.last(DISPATCH).text
     await h.press_data(DISPATCH, preview, "sl_ok")
     done = h.tg.messages[(DISPATCH, preview.message_id)].text
-    assert "✅ 1 vente ajoutée" in done and "Il reste ces lignes à corriger" in done and "Livreur 2\n1 KT 40" in done
+    assert "✅ 1 vente ajoutée" in done and "Il reste des lignes à corriger" in done
     await h.text(DISPATCH, "1 DIV 40")                                   # sans le nom du livreur
     second = h.tg.last(DISPATCH)
     assert "<b>Livreur 2</b>" in second.text and "1 DIV — 40" in second.text.replace("\xa0", " ")

@@ -858,3 +858,9 @@ simple qui respecte le mur de confidentialité (§12).
      elles rejoignent le récap qui attend (le livreur est sous-entendu s'il n'y en a qu'un) ; ✅ ajoute les
      bonnes tout de suite et le bot attend les corrigées. Rien n'est jamais ajouté sans ✅, et une ligne fausse
      n'est jamais ajoutée à moitié (une ligne à plusieurs produits reste entière).
+
+186. **/ventes, lignes à corriger : présentation simplifiée** (l'exploitant : « un peu brouillon, je ne comprends
+     pas trop »). Deux messages au lieu d'un : ce qui est prêt (avec ✅ « Ajouter les lignes prêtes »), puis les
+     erreurs. Chaque erreur est sous sa ligne, en clair (« « KT » n'est pas dans le catalogue des produits », « le
+     prix doit être rond ») au lieu de « ligne 5 : … » ; une adresse est montrée avec sa vente, un livreur inconnu
+     avec ses lignes (une seule erreur, pas une par ligne). Le bloc à copier est un bloc Telegram (bouton Copier).

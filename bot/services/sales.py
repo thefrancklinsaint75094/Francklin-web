@@ -105,8 +105,8 @@ class Parsed:
         """Les lignes à réécrire, chacune sous le nom de son livreur, prêtes à corriger et renvoyer."""
         out, last = [], object()
         for _, livreur, raw in sorted(self.bad):
-            if livreur != last and livreur is not None:
-                out += ([""] if out else []) + [livreur]
+            if livreur != last:
+                out += ([""] if out else []) + ([livreur] if livreur is not None else [])
             last = livreur
             out.append(raw)
         return "\n".join(out)
@@ -429,13 +429,22 @@ def parse(text: str, catalog, names: list[str], users: list[dict], start: str | 
             out.errors.append(f"ligne {n} : livreur inconnu « {line} »")
             current = None
             return
-        current = Block(name, user)
-        out.blocks.append(current)
+        current = next((b for b in out.blocks if b.livreur == name), None) or Block(name, user)
+        if current not in out.blocks:
+            out.blocks.append(current)
 
+    lost = False                                         # sous un livreur inconnu : ses lignes suivent sa correction
     for n, raw in enumerate(raws, 1):
         before, dropped, held = len(out.errors), unused_count[0], pending
         step(n, raw)
         livreur = current.livreur if current else None      # « livreur inconnu » : aucun
+        new = out.errors[before:]
+        if lost and current is None and new == [f"ligne {n} : écris d'abord le nom du livreur (ex. « Livreur A »)"]:
+            out.errors.pop()                                 # pas une erreur de plus : elle part avec son livreur
+            bad(n, n, None)
+            continue
+        lost = current is None and any(e.startswith(f"ligne {n} : livreur inconnu") for e in new) or (
+            lost and current is None)
         if len(out.errors) - before - (unused_count[0] - dropped) > 0:   # erreur sur cette ligne
             if held and pending is None and unused_count[0] == dropped:   # son adresse (ligne au-dessus) aussi
                 bad(held[0], held[2], livreur)
