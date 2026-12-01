@@ -869,3 +869,9 @@ simple qui respecte le mur de confidentialité (§12).
      Troisième bouton entre ✅ et ❌ : le livreur (boutons, s'il y en a plusieurs dans le récap), puis le texte
      (« charge 20 essence », « paye 100 ») ; ajouté au même récap qui attend, comme une ligne corrigée. Le récap
      n'est enregistré qu'au ✅ ; les lignes encore à corriger le restent.
+
+188. **Appli Dispatch : 4 onglets en bas au lieu du menu ☰** (l'exploitant : « la rendre le plus simple
+     possible »). Courses (En direct + à attribuer / en cours / livrées), Livreurs, Argent (caisse, ravitailleur,
+     bilan), Plus (stock, produits, historique = activité + corriger une saisie, équipe, réglages). Plus de menu à
+     ouvrir : chaque écran courant est à un geste. Les anciens noms d'écran restent compris (« home », « cash »,
+     « feed »… mènent au bon onglet).

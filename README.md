@@ -473,19 +473,21 @@ Le dispatch **et les franchisés** ont les pouvoirs d'admin (sauf ce qui est �
 ### 📱 L'appli Dispatch (mini-application Telegram)
 
 Pour le dispatch et les franchisés, le bouton **« Dispatch »** à gauche du champ de message (ou `/app`) ouvre une
-vraie appli dans Telegram, avec un **menu à gauche** (☰ ou glisser depuis le bord) :
+vraie appli dans Telegram, avec **4 onglets toujours visibles en bas** (un seul geste pour passer de l'un à l'autre) :
 
-- **🏠 En direct** (écran principal) : les courses à attribuer ; **chaque livreur sur la route avec la seule
-  adresse qu'il est en train de faire** (la plus ancienne qu'il a prise) et son **heure d'arrivée** — celle
-  qu'il a écrite, sinon une estimation depuis sa position — puis « +2 à suivre » ; les livreurs libres ; toutes
-  les livraisons en cours (1re, 2e, 3e à faire…).
-- **🚚 Courses** : à attribuer / en cours / livrées ; une course touchée → 👤 Attribuer, 📦 Livrée (espèces ou
-  virement), 🔄 changer de livreur, 🕐 heure, 📍 adresse (vérifiée avant), 🔁 rediffuser, ✏️ produits (dans le
-  chat), 🗑 annuler.
-- **🛵 Livreurs** : service / pause d'un geste, position (envoyée dans le chat), adresse en cours.
-- **📦 Stock** (box et livreurs), **🍾 Produits** (lecture), **💶 Caisse**, **📊 Bilan de la nuit**,
-  **🔔 Activité** (tous les avis), **👥 Équipe**, **⚙️ Commandes et réglages** (les commandes du chat par chapitre).
-- **⚡ Actions** (dispatch) : tout ce qui a été saisi depuis le dernier reset, jour par jour — rechargements,
+- **🚚 Courses** (onglet d'ouverture, pastille rouge = courses à attribuer), en quatre segments :
+  - **En direct** : les courses à attribuer ; **chaque livreur sur la route avec la seule adresse qu'il est en
+    train de faire** (la plus ancienne qu'il a prise) et son **heure d'arrivée** — celle qu'il a écrite, sinon une
+    estimation depuis sa position — puis « +2 à suivre » ; les livreurs libres ; toutes les livraisons en cours ;
+  - **À attribuer / En cours / Livrées** : une course touchée → 👤 Attribuer, 📦 Livrée (espèces ou virement),
+    🔄 changer de livreur, 🕐 heure, 📍 adresse (vérifiée avant), 🔁 rediffuser, ✏️ produits, 🗑 annuler.
+- **🛵 Livreurs** (pastille = livreurs en service) : service / pause d'un geste, position, adresse en cours.
+- **💶 Argent** : **Caisse** (cash de chaque livreur), **Ravitailleur** (dispatch) et **Bilan de la nuit** au même
+  endroit.
+- **☰ Plus** : **📦 Stock** (box et livreurs), **🍾 Produits**, **🕘 Historique** (🔔 Activité : tous les avis ; ⚡
+  Corriger une saisie, ci-dessous), **👥 Équipe**, **⚙️ Réglages et commandes**. Un sous-écran a un bouton « ‹ Plus »
+  (et le bouton retour de Telegram).
+- **⚡ Corriger une saisie** (Plus → Historique, dispatch) : tout ce qui a été saisi depuis le dernier reset, jour par jour — rechargements,
   reprises, cash récupéré et swipes, ventes de `/ventes`, dépenses des livreurs, argent du ravitailleur (filtres
   Tout / Recharg. / Ventes / Dépenses / Ravi). Une action touchée → **corriger** (livreur, box, produits et
   quantités, cash ; produit, quantité, prix, paiement, adresse ; montant, type, motif) ou **🗑 supprimer**. La base
