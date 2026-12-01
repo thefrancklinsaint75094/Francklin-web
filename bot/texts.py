@@ -1666,6 +1666,8 @@ SALES_HELP = (
     "charge = 20 essence\n"
     "paye = 100</code>\n\n"
     "Chaque ligne : quantité, produit, prix total de la ligne (de 10 en 10 €, ou 0 si c'est offert). "
+    "Plusieurs produits sur une ligne : <b>2 US 60 + 1 DIV 40</b> (un prix chacun) ou <b>2 US + 1 DIV 100</b> "
+    "(un prix pour tout) ; les parenthèses sont acceptées. "
     "L'adresse est facultative : devant la vente (avec ou sans « : »), ou seule sur la ligne au-dessus "
     "(avec le code postal ou « rue », « avenue »…), précédée si tu veux du prénom du client (« Karim : 27 rue… »). "
     "<b>charge = …</b> et <b>paye = …</b> (motif facultatif après le montant) vont dans les dépenses du "
@@ -1709,7 +1711,7 @@ def sales_preview(blocks: list[dict], tab: str, done: bool = False) -> str:
         lines += ["", f"<b>{esc(b['livreur'])}</b>"]
         for line in b["lines"]:
             icon = "💵" if line["pay"] == "especes" else "💳"
-            price = "🎁 offert" if float(line["x"]) == 0 else eur(line["x"])
+            price = ("compris ci-dessus" if line.get("inc") else "🎁 offert") if float(line["x"]) == 0 else eur(line["x"])
             where = f" · 📍 {esc(line['a'])}" if line.get("a") else ""
             lines.append(f"{icon} {line['q']} {esc(line['p'])} — {price}{where}")
             totals[line["pay"]] += float(line["x"])

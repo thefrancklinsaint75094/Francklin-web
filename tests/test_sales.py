@@ -134,6 +134,47 @@ def test_parse_client_name_before_the_address():
         {"pay": "especes", "q": 1, "p": "DIV", "x": 30.0, "a": "Leila : 12 rue de la Paix"}]
 
 
+def test_parse_several_products_and_parentheses():
+    text = ("Livreur A\n"
+            "Karim : 27 rue Marchand Orly 94360 2 US + 1 DIV 100€\n"        # plusieurs produits, un prix
+            "Sarah : 8 av. Foch Créteil 94000 2 US 1 MSX (90€)\n"           # sans « + », prix entre parenthèses
+            "Leila : 12 rue de la Paix (1 divin 30€)\n"                    # vente entre parenthèses
+            "Yanis : 5 rue Y 94000 2 US 60 + 1 DIV (40)\n"                 # un prix par produit
+            "1 US (50)\n"
+            "CB 3 MSX + 1 US 120")
+    out = sales.parse(text, CAT, NAMES, USERS)
+    assert out.errors == []
+    assert out.blocks[0].lines == [
+        {"pay": "especes", "q": 2, "p": "US", "x": 100.0, "a": "27 rue Marchand Orly 94360 (Karim)"},
+        {"pay": "especes", "q": 1, "p": "DIV", "x": 0.0, "a": "27 rue Marchand Orly 94360 (Karim)", "inc": True},
+        {"pay": "especes", "q": 2, "p": "US", "x": 90.0, "a": "8 av. Foch Créteil 94000 (Sarah)"},
+        {"pay": "especes", "q": 1, "p": "MSX", "x": 0.0, "a": "8 av. Foch Créteil 94000 (Sarah)", "inc": True},
+        {"pay": "especes", "q": 1, "p": "DIV", "x": 30.0, "a": "12 rue de la Paix (Leila)"},
+        {"pay": "especes", "q": 2, "p": "US", "x": 60.0, "a": "5 rue Y 94000 (Yanis)"},
+        {"pay": "especes", "q": 1, "p": "DIV", "x": 40.0, "a": "5 rue Y 94000 (Yanis)"},
+        {"pay": "especes", "q": 1, "p": "US", "x": 50.0},
+        {"pay": "virement", "q": 3, "p": "MSX", "x": 120.0},
+        {"pay": "virement", "q": 1, "p": "US", "x": 0.0, "inc": True}]
+
+
+def test_parse_several_products_still_blocks_unknown_or_bad_prices():
+    out = sales.parse("Livreur A\n2 US + 1 KT 100\n2 US 65 + 1 DIV 40\n2 US 60 + 1 DIV + 1 MSX 40\n1 US 60 + 1 DIV 40",
+                      CAT, NAMES, USERS)
+    assert out.errors == ["ligne 2 : produit inconnu « KT »", "ligne 3 : prix 65 € — les prix vont de 10 en 10 €",
+                          "ligne 4 : « 2 US 60 + 1 DIV + 1 MSX 40 » — attendu : quantité, produit, prix (ex. 2 US 60, ou CB 2 US 60)"]
+    assert out.blocks[0].lines == [{"pay": "especes", "q": 1, "p": "US", "x": 60.0},
+                                   {"pay": "especes", "q": 1, "p": "DIV", "x": 40.0}]
+
+
+def test_preview_shows_included_products():
+    from bot import texts
+
+    blocks = [{"livreur": "Livreur A", "lines": [{"pay": "especes", "q": 2, "p": "US", "x": 100.0},
+                                                 {"pay": "especes", "q": 1, "p": "DIV", "x": 0.0, "inc": True}]}]
+    text = texts.sales_preview(blocks, "Lundi").replace("\xa0", " ")
+    assert "💵 2 US — 100 €\n💵 1 DIV — compris ci-dessus" in text and "offert" not in text
+
+
 def test_parse_charges_and_paye():
     text = ("Livreur A\n12 rue X : 2 US 100\ncharge = 20 essence\nPaye 100\nCharges: 15,5 € - parking\n"
             "5 rue Y : 1 MSX 50 paye = 30\nb\npayé=40")

@@ -268,6 +268,10 @@ paye = 100
 ```
 
 Chaque ligne : quantité, produit (nom du catalogue ou alias), prix total de la ligne (de 10 en 10 €).
+**Plusieurs produits sur une ligne** : `2 US 60 + 1 DIV 40` (un prix chacun), ou `2 US + 1 DIV 100` /
+`2 US 1 DIV 100` (un prix pour tout : comme pour les courses, il va sur le premier produit, les suivants sont
+« compris » à 0 €, le total reste juste). **Parenthèses** acceptées : `1 US (60€)`, `2 US + 1 DIV (100€)`,
+`27 rue X (1 US 60)`.
 **Espèces par défaut** ; sinon « CB » ou « virement » (aussi : vir, carte) n'importe où avant le prix.
 **0 € = produit offert** (`1 US 0`) : il sort du stock du livreur sans rien rapporter. CB est
 écrit « Virement » dans la feuille, qui ne connaît que Espèces et Virement. `/ventes` seul donne l'exemple et attend le
