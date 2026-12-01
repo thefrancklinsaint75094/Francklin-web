@@ -1761,6 +1761,17 @@ def sales_fix_errors(errors: list[str]) -> str:
     return "\n".join(lines)
 
 
+SALES_ADD_WHO = "🧾 Charge ou paye : pour quel livreur ?"
+
+
+def sales_add_prompt(livreur: str) -> str:
+    return (f"🧾 Charge ou paye pour <b>{esc(livreur)}</b> : écris-la ici, par exemple\n"
+            "<code>charge 20 essence</code>\n<code>paye 100</code>\n"
+            "Une par ligne si tu en as plusieurs. Elle s'ajoute au récap au-dessus.")
+
+
+SALES_ADD_EMPTY = ("Je n'ai pas compris. Écris par exemple <code>charge 20 essence</code> ou <code>paye 100</code> "
+                   "(✅ sur le récap au-dessus pour l'ajouter sans).")
 SALES_FIX_EMPTY = ("Je n'ai trouvé aucune vente dans ton message. Renvoie les lignes corrigées, ou ✅ sur le récap "
                    "au-dessus pour ajouter déjà les bonnes (❌ pour tout annuler).")
 SALES_EXPENSE_LABEL = {"charges": "🧾 Charge", "paye": "💸 Paye"}

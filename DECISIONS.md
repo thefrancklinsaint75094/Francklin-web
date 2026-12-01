@@ -864,3 +864,8 @@ simple qui respecte le mur de confidentialité (§12).
      erreurs. Chaque erreur est sous sa ligne, en clair (« « KT » n'est pas dans le catalogue des produits », « le
      prix doit être rond ») au lieu de « ligne 5 : … » ; une adresse est montrée avec sa vente, un livreur inconnu
      avec ses lignes (une seule erreur, pas une par ligne). Le bloc à copier est un bloc Telegram (bouton Copier).
+
+187. **/ventes : bouton ➕ Charge / paye sur l'aperçu** (l'exploitant oublie parfois de les mettre dans la liste).
+     Troisième bouton entre ✅ et ❌ : le livreur (boutons, s'il y en a plusieurs dans le récap), puis le texte
+     (« charge 20 essence », « paye 100 ») ; ajouté au même récap qui attend, comme une ligne corrigée. Le récap
+     n'est enregistré qu'au ✅ ; les lignes encore à corriger le restent.

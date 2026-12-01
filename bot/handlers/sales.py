@@ -114,13 +114,19 @@ def preview(ready: dict) -> str:
 
 async def _process(update: Update, user: dict, text: str, payload: dict, context=None) -> None:
     keep = {"night": payload["night"]} if payload.get("night") else {}
-    if payload.get("todo") and payload.get("blocks"):
-        # Un récap attend avec des lignes à corriger : ce texte, ce sont les lignes corrigées.
+    if (payload.get("todo") or payload.get("add")) and payload.get("blocks"):
+        # Un récap attend : ce texte, ce sont les lignes corrigées, ou la charge / paye ajoutée (➕).
         errors, more = await prepare(text, keep.get("night"), payload.get("start"))
         if more is None:
-            await messaging.reply(update, texts.sales_fix_errors(errors) if errors else texts.SALES_FIX_EMPTY)
+            if payload.get("add") and not payload.get("todo"):   # ➕ : seulement une charge ou une paye attendue
+                await messaging.reply(update, texts.SALES_ADD_EMPTY)
+            else:
+                await messaging.reply(update, texts.sales_fix_errors(errors) if errors else texts.SALES_FIX_EMPTY)
             return
         ready = {**more, "blocks": merge(payload["blocks"], more["blocks"])}
+        if payload.get("add") and payload.get("todo") and not more.get("todo"):
+            # Charge / paye ajoutée alors que des lignes restaient à corriger : elles restent à corriger.
+            ready.update({k: payload[k] for k in ("todo", "fix", "errs") if k in payload})
         if context and payload.get("msg"):
             await messaging.edit_markup(context.bot, update.effective_chat.id, payload["msg"], None)
     else:
@@ -157,6 +163,36 @@ async def action(update: Update, context):
                                         **({"start": payload["start"]} if payload.get("start") else {})})
     await messaging.edit(context.bot, chat_id, msg_id, text)
     return "Ajouté ✅" if ok else None
+
+
+@common.callback
+async def add_expense(update: Update, context):
+    """➕ Charge / paye sur un aperçu : le livreur (au choix s'il y en a plusieurs), puis le bot attend le texte
+    (« charge 20 essence », « paye 100 »), ajouté au même récap. Le récap reste en attente."""
+    user = await common.actor(update)
+    if not common.is_admin(user):
+        return None
+    current, payload = common.active_state(await db.get_user(user["id"]) or user)
+    if current != STATE_CONFIRM or not payload.get("blocks"):
+        await messaging.edit_markup(context.bot, update.effective_chat.id, update.callback_query.message.message_id, None)
+        return texts.SALES_EXPIRED, True
+    blocks = payload["blocks"]
+    data = update.callback_query.data
+    if data == "sl_add" and len(blocks) > 1:
+        await messaging.send(context.bot, user, texts.SALES_ADD_WHO,
+                             keyboards.sales_add_who([b["livreur"] for b in blocks]))
+        return None
+    index = int(data.split(":")[1]) if ":" in data else 0
+    if index >= len(blocks):
+        return texts.SALES_EXPIRED, True
+    name = blocks[index]["livreur"]
+    await _save(user, STATE_CONFIRM, {**payload, "add": True, "start": name})
+    if data != "sl_add":                                 # message du choix du livreur : remplacé par la consigne
+        await messaging.edit(context.bot, update.effective_chat.id, update.callback_query.message.message_id,
+                             texts.sales_add_prompt(name))
+    else:
+        await messaging.send(context.bot, user, texts.sales_add_prompt(name))
+    return None
 
 
 async def commit(context, user: dict, payload: dict) -> tuple[str, bool]:
