@@ -152,9 +152,15 @@ textarea { min-height: 76px; resize: vertical; }
   background: #222; color: #fff; padding: 12px 14px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.show { opacity: .95; }
 .hidden { display: none !important; }
-.fab { position: fixed; right: 18px; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 30; height: 54px; padding: 0 20px;
-  border-radius: 99px; background: var(--accent); color: var(--accent-text); font-weight: 700; font-size: 15px;
-  box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.fab { position: fixed; right: 16px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 30; width: 60px; height: 60px;
+  border-radius: 50%; background: var(--accent); color: var(--accent-text); font-weight: 400; font-size: 34px; line-height: 1;
+  box-shadow: 0 6px 18px rgba(0,0,0,.28); }
+.fab:active { transform: scale(.94); }
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.quick button { background: var(--soft); border-radius: 16px; padding: 16px 10px; text-align: center; font-weight: 600; font-size: 14px; }
+.quick button b { display: block; font-size: 30px; margin-bottom: 6px; }
+.quick button small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; margin-top: 2px; }
+.quick button.wide { grid-column: span 2; }
 .field { margin-top: 10px; }
 .field > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 select { width: 100%; font: inherit; color: var(--text); background: var(--soft); border: 1px solid var(--line);
@@ -338,7 +344,7 @@ function render() {
   const views = { courses: viewCourses, livreurs: viewLivreurs, argent: viewMoney, plus: viewPlusMenu, stock: viewStock,
                   products: viewProducts, history: viewHistory, team: viewTeam, settings: viewPlus };
   const v = views[S.screen]();
-  const fab = S.screen === "courses" ? el("button", { class: "fab", onclick: newOrder }, "➕ Commande") : null;
+  const fab = el("button", { class: "fab", "aria-label": "Ajouter", onclick: quickActions }, "＋");
   $("view").replaceChildren(...nodes(v, fab, el("div", { style: "height:70px" })));
 }
 
@@ -806,6 +812,22 @@ async function actionSheet(i) {
       i.editable ? field("Motif", motif) : null,
       i.editable ? el("button", { class: "btn main full", onclick: () => save({ kind, amount: amount.value, motif: motif.value }) }, "Enregistrer la correction") : null, del);
   }
+}
+
+// ➕ : les saisies de tous les jours, à deux touches de n'importe quel écran.
+async function quickActions() {
+  tap();
+  const f = await forms().catch(() => ({}));
+  const tile = (icon, label, about, fn, wide) => el("button", { class: wide ? "wide" : "", onclick: () => { tap(); fn(); } },
+    el("b", {}, icon), label, el("small", {}, about));
+  openSheet(el("h3", {}, "Que veux-tu ajouter ?"),
+    el("div", { class: "quick" },
+      f.can_order === false ? null : tile("📦", "Nouvelle commande", "adresse + produits", newOrder, true),
+      tile("🧮", "Récap de ventes", "ventes à la main", salesForm),
+      tile("🧾", "Charge / paye", "dépense d'un livreur", () => expenseForm()),
+      tile("🔄", "Recharger", "produits à un livreur", () => restockForm(false)),
+      tile("💶", "Cash récupéré", "argent d'un livreur", () => restockForm(true)),
+      tile("↔️", "Transfert", "d'un livreur à un autre", swipeForm, true)));
 }
 
 function viewPlusMenu() {
