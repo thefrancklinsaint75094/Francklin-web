@@ -178,6 +178,13 @@ select { width: 100%; font: inherit; color: var(--text); background: var(--soft)
 .row-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .row-actions .btn { flex: 1; min-width: 30%; }
 .loading { text-align: center; color: var(--muted); padding: 40px; }
+.card.alert { box-shadow: inset 0 0 0 2px var(--red); }
+.card.fresh { animation: fresh 1.6s ease 3; }
+@keyframes fresh { 0% { box-shadow: inset 0 0 0 3px var(--orange); } 100% { box-shadow: inset 0 0 0 0 transparent; } }
+.quick-assign { margin-top: 10px; }
+.quick-assign .btn { width: 100%; padding: 12px 8px; }
+.quick-assign small { display: block; text-align: center; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.star { font-size: 11px; font-weight: 700; color: #fff; background: var(--green); border-radius: 99px; padding: 2px 7px; margin-left: 6px; }
 .sheet .chip { background: var(--soft); margin: 0 6px 6px 0; }
 .chip.on { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 .picks { display: flex; flex-wrap: wrap; margin-top: 8px; }
@@ -271,13 +278,19 @@ function confirmBox(text) {
 // ------------------------------------------------------------------ chargement
 async function load(quiet) {
   try {
+    const before = S.data ? new Set(S.data.pending.map((c) => c.id)) : null;
     S.data = await api("/api/board");
+    if (before) {
+      const fresh = S.data.pending.filter((c) => !before.has(c.id)).map((c) => c.id);
+      if (fresh.length) { S.fresh = new Set(fresh); haptic("warning"); setTimeout(() => { S.fresh = null; }, 6000); }
+    }
     $("live").className = "dot"; $("updated").textContent = S.data.now;
     if (!S.seg) S.seg = "live";
     $("night").textContent = `Nuit du ${S.data.night}`;
     bars();
     const live = ["courses", "livreurs", "plus", "settings"].includes(S.screen) || (S.screen === "argent" && S.money === "bilan");
-    if (!$("sheet").classList.contains("open") && live) render();
+    const typing = document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
+    if (!$("sheet").classList.contains("open") && live && !typing) render();
   } catch (e) {
     $("live").className = "dot off";
     if (!quiet) $("view").replaceChildren(el("div", { class: "empty" }, el("b", {}, "⚠️"), "Impossible de charger : " + e.message));
@@ -416,7 +429,7 @@ function routeCard(r) {
       el("span", {}, a.in === 0 ? (a.source === "livreur" ? "heure dépassée" : "sur place") : `dans ${a.in} min${what}`),
       a.announced && ["trafic", "transports"].includes(a.source) ? el("span", { style: "display:block" }, `annoncé ${a.announced.at}`) : null)
     : el("div", { class: "eta" }, el("b", {}, "—"), el("span", {}, "pas de délai"));
-  return el("div", { class: "card route tap", onclick: () => { S.seg = "assigned"; go("courses"); S.open = c.id; render(); } },
+  return el("div", { class: "card route tap" + (late ? " alert" : ""), onclick: () => { S.seg = "assigned"; go("courses"); S.open = c.id; render(); } },
     el("div", { class: "row" }, el("span", { class: "lv" }, (r.transport || "🛵") + " " + who(r.livreur)),
        el("span", { class: "right" }, r.queue.length ? `+${r.queue.length} à suivre` : "")),
     el("div", { class: "now" },
@@ -437,6 +450,19 @@ function viewCourses() {
   wrap.append(el("div", { class: "seg" }, segs.map(([k, l, n]) =>
     el("button", { class: S.seg === k ? "on" : "", onclick: () => { tap(); S.seg = k; S.open = null; render(); } },
       l, el("small", {}, n === null ? "●" : n)))));
+  const search = el("input", { class: "search", placeholder: "🔎 Rechercher : client, rue, n° de course, livreur…", value: S.cq || "" });
+  search.addEventListener("input", () => { S.cq = search.value; const pos = search.selectionStart; render();
+    const s2 = document.querySelector(".search"); if (s2) { s2.focus(); s2.setSelectionRange(pos, pos); } });
+  wrap.append(search);
+  const q = (S.cq || "").trim().toLowerCase();
+  if (q) {
+    const hay = (c) => [`#${c.id}`, String(c.id), c.address, c.district, c.products, c.detail, c.livreur && who(c.livreur),
+                        c.franchise && who(c.franchise)].filter(Boolean).join(" ").toLowerCase();
+    const found = [...d.pending, ...d.assigned, ...d.delivered].filter((c) => q.split(/\s+/).every((w) => hay(c).includes(w)));
+    wrap.append(el("div", { class: "list" }, found.length ? found.map(courseCard)
+      : el("div", { class: "card empty" }, el("b", {}, "🔎"), "Aucune course ne correspond.")));
+    return wrap;
+  }
   if (S.seg === "live") { wrap.append(viewHome()); return wrap; }
   // Entre franchisés on s'entraide : toutes les courses sont visibles ; « Les miennes » ne garde que les siennes.
   if (!d.me.dispatch) wrap.append(el("div", { class: "seg" },
@@ -469,16 +495,27 @@ function courseCard(c) {
   if (c.requested_time) badges.push(el("span", { class: "badge" }, "🕐 " + c.requested_time));
   if (c.eta && c.status === "assigned") badges.push(el("span", { class: "badge" }, "⏱ arrivée vers " + c.eta));
   if (c.minutes !== null && c.minutes >= 60 && c.status === "assigned") badges.push(el("span", { class: "badge warn" }, "⏰ longue"));
+  const limit = (S.data.alerts || {}).pending_minutes || 10;
+  const waiting = c.status === "pending" && c.age !== null && c.age !== undefined && c.age >= limit;
+  if (waiting) badges.unshift(el("span", { class: "badge warn" }, `⏰ attend depuis ${c.age} min`));
+  if (c.status === "assigned" && c.late > 0) badges.unshift(el("span", { class: "badge warn" }, `⏰ en retard de ${c.late} min`));
   if (c.payment) badges.push(el("span", { class: "badge" }, c.payment === "especes" ? "💵 espèces" : "💳 virement"));
   if (c.detail) badges.push(el("span", { class: "badge" }, "🔑 " + c.detail));
   if (c.mine && !S.data.me.dispatch) badges.unshift(el("span", { class: "badge", style: "font-weight:700" }, "⭐ ta commande"));
-  const card = el("div", { class: "card tap", onclick: (e) => { if (e.target.closest(".actions")) return; tap(); S.open = S.open === c.id ? null : c.id; render(); } },
+  const alert = waiting || (c.status === "assigned" && c.late > 0);
+  const card = el("div", { class: "card tap" + (alert ? " alert" : "") + (S.fresh && S.fresh.has(c.id) ? " fresh" : ""),
+    onclick: (e) => { if (e.target.closest(".actions, .quick-assign")) return; tap(); S.open = S.open === c.id ? null : c.id; render(); } },
     el("div", { class: "row" }, el("span", { class: "num" }, "#" + c.id), pill, el("span", { class: "right" }, right)),
     el("div", { class: "place" }, c.district || ""),
     el("div", { class: "addr" }, c.address || ""),
     el("div", { class: "row prod" }, el("span", { class: "grow" }, "🛍 " + (c.products || "—")), el("span", { class: "price" }, eur(c.price))),
     el("div", { class: "who" }, c.livreur ? "🛵 " + who(c.livreur) : el("span", { class: "muted" }, "pas encore de livreur")),
     badges.length ? el("div", { class: "badges" }, badges) : null);
+  const best = c.status === "pending" && (S.data.suggest || {})[c.id];
+  if (best && S.open !== c.id) card.append(el("div", { class: "quick-assign" },
+    el("button", { class: "btn main", onclick: () => doAction({ type: "assign", course_id: c.id, livreur_id: best.id }) },
+      `⚡ Attribuer à ${who(best)}`),
+    el("small", {}, "conseillé : " + optionWhy(best) + " · ou touche la course pour choisir")));
   if (S.open === c.id && c.status !== "delivered") card.append(courseActions(c));
   return card;
 }
@@ -1004,18 +1041,38 @@ function closeSheet() {
 $("sheet-bg").addEventListener("click", closeSheet);
 if (tg) tg.BackButton.onClick(() => { if ($("sheet").classList.contains("open")) closeSheet(); else go("plus"); });
 
-function pickLivreur(c) {
-  const lvs = S.data.livreurs.filter((lv) => !c.livreur || lv.id !== c.livreur.id);
-  openSheet(
-    el("h3", {}, c.status === "pending" ? `Attribuer la #${c.id}` : `Changer le livreur de la #${c.id}`),
-    el("p", {}, `${c.district || ""} · ${eur(c.price)}` + (c.livreur ? ` · aujourd'hui : ${who(c.livreur)}` : "")),
-    lvs.map((lv) => el("button", { class: "choice", onclick: () => { closeSheet(); doAction({ type: "assign", course_id: c.id, livreur_id: lv.id }); } },
+// Pourquoi ce livreur : libre ou occupé, distance / temps de trajet, stock, goûts.
+function optionWhy(o) {
+  const bits = [o.busy ? plural(o.busy, "course") + " en cours" : "libre"];
+  if (o.minutes !== null && o.minutes !== undefined) bits.push(`~${o.minutes} min` + (o.km !== null ? ` (${String(o.km).replace(".", ",")} km)` : ""));
+  else bits.push("distance inconnue");
+  if (o.stock === "ok") bits.push("✅ a le stock");
+  if (o.stock === "missing") bits.push("❌ manque " + o.missing.map(([p, q, have]) => `${p} (${have}/${q})`).join(", "));
+  if (o.v && o.v.length) bits.push(o.v.map(([v, ok]) => (ok ? "✅" : "❌") + v).join(" "));
+  return bits.join(" · ");
+}
+async function pickLivreur(c) {
+  const list = el("div", {}, el("div", { class: "muted small", style: "padding:8px 0" }, "Classement des livreurs…"));
+  openSheet(el("h3", {}, c.status === "pending" ? `Attribuer la #${c.id}` : `Changer le livreur de la #${c.id}`),
+    el("p", {}, `${c.district || ""} · ${eur(c.price)}` + (c.livreur ? ` · aujourd'hui : ${who(c.livreur)}` : "")), list);
+  const r = await api("/api/action", { type: "suggest", course_id: c.id }).catch(() => ({ ok: false }));
+  const ranked = (r.ok ? r.options : []).filter((o) => !c.livreur || o.id !== c.livreur.id);
+  const choose = (id) => { closeSheet(); doAction({ type: "assign", course_id: c.id, livreur_id: id }); };
+  const others = S.data.livreurs.filter((lv) => (!c.livreur || lv.id !== c.livreur.id) && !ranked.some((o) => o.id === lv.id));
+  list.replaceChildren(...nodes(
+    ranked.map((o, k) => el("button", { class: "choice", onclick: () => choose(o.id) },
+      el("span", {}, o.busy ? "🛵" : "🟢"),
+      el("span", { class: "grow" }, who(o), k === 0 && o.stock !== "missing" ? el("span", { class: "star" }, "⭐ conseillé") : null,
+        el("div", { class: "muted small" }, optionWhy(o))),
+      el("span", { class: "muted" }, "›"))),
+    others.length ? el("div", { class: "h2", style: "margin:14px 0 4px" }, "Autres livreurs") : null,
+    others.map((lv) => el("button", { class: "choice", onclick: () => choose(lv.id) },
       el("span", {}, lv.on_duty ? "🟢" : "⏸"),
       el("span", { class: "grow" }, who(lv), el("div", { class: "muted small" },
-        lv.on_duty ? (lv.courses ? plural(lv.courses, "course") + " en cours" : "libre") : "en pause")),
+        lv.stock_to_confirm ? "stock de début à confirmer" : lv.on_duty ? "en service" : "en pause")),
       el("span", { class: "muted" }, "›"))),
     c.status === "assigned" ? el("button", { class: "choice", onclick: () => { closeSheet(); doAction({ type: "release", course_id: c.id }); } },
-      el("span", {}, "🔁"), el("span", { class: "grow" }, "Remettre en diffusion"), el("span", { class: "muted" }, "›")) : null);
+      el("span", {}, "🔁"), el("span", { class: "grow" }, "Remettre en diffusion"), el("span", { class: "muted" }, "›")) : null));
 }
 function deliverSheet(c) {
   openSheet(el("h3", {}, `#${c.id} livrée`), el("p", {}, `Le client a payé comment ? (${eur(c.price)})`),
@@ -1496,7 +1553,7 @@ function userSheet(u, manage) {
 
 bars();
 load(false);
-setInterval(() => { if (!document.hidden) { load(true); if (S.screen === "history" && S.hist === "feed") loadFeed(false); } }, 10000);
+setInterval(() => { if (!document.hidden) { load(true); if (S.screen === "history" && S.hist === "feed") loadFeed(false); } }, 6000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(true); });
 </script>
 </body>

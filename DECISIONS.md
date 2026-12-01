@@ -890,3 +890,9 @@ simple qui respecte le mur de confidentialité (§12).
      liste, prix en boutons. Le mode « coller » interroge le serveur 0,45 s après la dernière frappe
      (`sales_check`) et montre ✅ / ❌ par ligne, avec les mêmes raisons en clair que le chat. Un livreur par
      formulaire (pour plusieurs livreurs d'un coup : coller une liste).
+
+192. **Appli Dispatch : l'écran En direct aide à décider**. Livreur conseillé sur chaque course à attribuer (calcul
+     de `pick.options`, sans lire le tableau pour rester rapide à chaque rafraîchissement, 6 courses au plus) ;
+     au moment d'attribuer, classement complet avec le stock du tableau (8 s au plus, sinon l'ordre des distances).
+     Rouge : course à attribuer depuis 10 min et plus, livreur en retard sur son heure d'arrivée. Recherche dans
+     toutes les courses de la nuit. Rafraîchissement toutes les 6 s au lieu de 10, suspendu pendant la frappe.
