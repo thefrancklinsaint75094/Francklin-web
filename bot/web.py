@@ -714,7 +714,7 @@ async def _feed(request: web.Request) -> web.Response:
                                          "important": r["important"]} for r in rows]})
 
 
-async def section(name: str, viewer: dict) -> dict:
+async def section(name: str, viewer: dict, body: dict | None = None) -> dict:
     """Écrans du menu qui lisent les tableaux ou la base : stock, caisse, produits, équipe."""
     from bot.services import cash, stock
 
@@ -735,6 +735,19 @@ async def section(name: str, viewer: dict) -> dict:
                               "cash": on_them.get(stock._key(n)) if money.get("ok") else None}
                              for n, v in sorted((livreurs.get("livreurs") or {}).items())],
                 "error": None if boxes["ok"] and livreurs["ok"] else (boxes.get("error") or livreurs.get("error"))}
+    if name == "livreur":
+        # Fiche d'un livreur : son stock et son argent, lus pour lui seul (plus rapide que tout le monde).
+        livreur = await db.get_user(str((body or {}).get("id") or ""))
+        if not livreur or livreur["role"] != "livreur":
+            return {"ok": False, "error": texts.ALREADY_HANDLED}
+        items, _ = await stock.current_stock(livreur)
+        money = await cash.livreur_now(livreur)
+        row = money.get("row") if money.get("ok") else None
+        return {"ok": True, "id": livreur["id"],
+                "items": {p: q for p, q in (items or {}).items() if float(q or 0)} if items is not None else None,
+                "cash": {k: round(float(row.get(k) or 0), 2) for k in ("cash", "avant", "jour_especes", "jour_depenses",
+                                                                         "jour_remis", "jour_recu")} if row else None,
+                "error": None if items is not None and row else (money.get("error") or "Tableau illisible pour l'instant.")}
     if name == "cash":
         data = await cash.livreurs_now()
         if not data["ok"]:
@@ -788,7 +801,7 @@ async def _section(request: web.Request) -> web.Response:
     admin = await _admin(request)
     body = await _json(request)
     try:
-        return web.json_response(await section(str(body.get("name")), admin))
+        return web.json_response(await section(str(body.get("name")), admin, body))
     except Exception:  # noqa: BLE001
         log.exception("Écran %s impossible", body.get("name"))
         return web.json_response({"ok": False, "error": "Lecture impossible pour l'instant, réessaie."})

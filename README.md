@@ -481,7 +481,12 @@ vraie appli dans Telegram, avec **4 onglets toujours visibles en bas** (un seul 
     estimation depuis sa position — puis « +2 à suivre » ; les livreurs libres ; toutes les livraisons en cours ;
   - **À attribuer / En cours / Livrées** : une course touchée → 👤 Attribuer, 📦 Livrée (espèces ou virement),
     🔄 changer de livreur, 🕐 heure, 📍 adresse (vérifiée avant), 🔁 rediffuser, ✏️ produits, 🗑 annuler.
-- **🛵 Livreurs** (pastille = livreurs en service) : service / pause d'un geste, position, adresse en cours.
+- **🛵 Livreurs** (pastille = livreurs en service) : service / pause d'un geste, position, adresse en cours. **Un
+  livreur touché ouvre sa fiche**, tout au même endroit : statut et position, ses courses dans l'ordre (arrivée de
+  celle en cours), **l'argent sur lui** (encaissé, charges, déjà remis) et **son stock** — lus pour lui seul dans le
+  tableau — puis 🔄 Recharger, 💶 Récupérer le cash (montant déjà rempli), ↩️ Décharger, 🧾 Charge / paye,
+  💬 Message, 📍 Position, ⏸ Pause / 🟢 Service, 🏁 Fin de service. Depuis Stock, un livreur avec un compte ouvre
+  aussi sa fiche.
 - **💶 Argent** : **Caisse** (cash de chaque livreur), **Ravitailleur** (dispatch) et **Bilan de la nuit** au même
   endroit.
 - **☰ Plus** : **📦 Stock** (box et livreurs), **🍾 Produits**, **🕘 Historique** (🔔 Activité : tous les avis ; ⚡
