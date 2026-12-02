@@ -10,7 +10,6 @@ base, livreurs et dispatch prévenus, tableau Rechargement rempli. Accès : sign
 """
 from __future__ import annotations
 
-import asyncio
 import logging
 from pathlib import Path
 
@@ -40,13 +39,59 @@ def _key(name: str | None) -> str:
     return " ".join(str(name or "").lower().split())
 
 
-async def board(user: dict) -> dict:
-    """Livreurs (en service d'abord) avec leur stock et leur cash, box, produits connus."""
-    from bot.handlers import restock_text
-    from bot.services import cash, stock
+LOW_UNITS = 3          # un livreur en service avec 3 articles ou moins : « presque à court »
+CASH_ALERT = 300.0    # cash à récupérer à partir duquel le livreur passe en tête de tournée
 
-    stocks, money, boxes = await asyncio.gather(stock.livreurs_now(), cash.livreurs_now(), stock.boxes_now())
-    accounts = {_key(u.get("display_name")): u for u in await db.list_users(role="livreur", status="active")}
+
+def _priority(lv: dict) -> tuple[float, list[str]]:
+    """Ordre de la tournée : beaucoup de cash à récupérer, presque plus de stock. → (score, raisons)."""
+    reasons, score = [], 0.0
+    if lv["cash"] >= CASH_ALERT:
+        reasons.append(f"💶 {lv['cash']:g} € à récupérer")
+    score += lv["cash"] / 100
+    if lv["on_duty"] and lv["units"] == 0:
+        reasons.append("📦 plus rien sur lui")
+        score += 8
+    elif lv["on_duty"] and lv["units"] <= LOW_UNITS:
+        reasons.append(f"📦 presque à court ({lv['units']})")
+        score += 5
+    return score, reasons
+
+
+def restock(totals: list[dict], unit: dict[str, float] | None) -> dict:
+    """Réassort d'après ORGA ⑤ (total box + livreurs, seuil) : les produits sous leur seuil, une quantité à acheter
+    proposée (de quoi revenir à deux fois le seuil) et, avec les prix d'achat du Compta, le coût estimé."""
+    alerts = []
+    for t in totals:
+        seuil, total = float(t.get("seuil") or 0), float(t.get("total") or 0)
+        if seuil <= 0 or total > seuil:
+            continue
+        buy = max(1, int(round(2 * seuil - total)))
+        price = unit.get(_key(t["produit"])) if unit else None
+        alerts.append({"product": t["produit"], "total": total, "seuil": seuil, "box": float(t.get("box") or 0),
+                       "buy": buy, "price": price, "empty": total <= 0})
+    alerts.sort(key=lambda a: (not a["empty"], a["total"] - a["seuil"], a["product"]))
+    cost = sum(a["buy"] * a["price"] for a in alerts if a["price"])
+    return {"alerts": alerts, "cost": round(cost, 2) if unit is not None else None}
+
+
+async def board(user: dict) -> dict:
+    """Livreurs (tournée : en service d'abord, les plus urgents en tête) avec leur stock, leur cash et leur position,
+    box et réassort, produits connus, et son compte (onglet RAVI du Compta)."""
+    from bot.handlers import restock_text
+    from bot.services import cash, compta, stock
+    from bot.timeutil import minutes_since, parse_ts
+
+    # L'une après l'autre : le script Google n'en traite qu'une à la fois (verrou).
+    stocks = await stock.livreurs_now()
+    money = await cash.livreurs_now()
+    boxes = await stock.boxes_now()
+    users = await db.list_users(role="livreur", status="active")
+    accounts = {_key(u.get("display_name")): u for u in users}
+    positions = await db.get_positions([u["id"] for u in users])
+    busy: dict[str, int] = {}
+    for c in await db.list_courses_by_status("assigned"):
+        busy[c["livreur_id"]] = busy.get(c["livreur_id"], 0) + 1
     sheet_names = await restock_text._livreur_names()
     stock_by = {_key(k): v for k, v in (stocks.get("livreurs") or {}).items()} if stocks["ok"] else {}
     cash_by = {_key(r["nom"]): r for r in (money.get("livreurs") or {}).values()} if money["ok"] else {}
@@ -55,14 +100,23 @@ async def board(user: dict) -> dict:
         account = accounts.get(_key(name))
         items = {p: q for p, q in (stock_by.get(_key(name)) or {}).items() if float(q or 0)}
         row = cash_by.get(_key(name)) or {}
-        livreurs.append({"name": name, "prenom": names.prenom(name), "on_duty": bool(account and account.get("on_duty")),
-                         "account": bool(account), "items": items, "cash": round(float(row.get("cash") or 0), 2)})
-    livreurs.sort(key=lambda lv: (not lv["on_duty"], -lv["cash"], lv["name"]))
+        pos = positions.get(account["id"]) if account else None
+        lv = {"name": name, "prenom": names.prenom(name), "on_duty": bool(account and account.get("on_duty")),
+              "account": bool(account), "items": items, "cash": round(float(row.get("cash") or 0), 2),
+              "units": int(sum(float(q) for q in items.values() if float(q) > 0)),
+              "courses": busy.get(account["id"], 0) if account else 0,
+              "position": {"lat": pos["lat"], "lon": pos["lon"],
+                           "ago": texts.ago(minutes_since(parse_ts(pos["updated_at"])))} if pos else None}
+        lv["score"], lv["reasons"] = _priority(lv)
+        livreurs.append(lv)
+    livreurs.sort(key=lambda lv: (not lv["on_duty"], -lv["score"], lv["name"]))
+    unit = await compta.prices() if boxes["ok"] else None
     return {
         "me": {"name": user.get("display_name"), "prenom": names.prenom(user.get("display_name"))},
         "livreurs": livreurs,
         "boxes": [{"name": b, "items": {p: q for p, q in (v or {}).items() if float(q or 0)}}
                   for b, v in (boxes.get("boxes") or {}).items()] if boxes["ok"] else [],
+        "restock": restock(boxes.get("totals") or [], unit) if boxes["ok"] else {"alerts": [], "cost": None},
         "box_names": list(config.get().boxes),
         "products": [p["name"] for p in await db.list_products()],
         "my_money": await _my_money(user),
@@ -71,13 +125,17 @@ async def board(user: dict) -> dict:
 
 
 async def _my_money(user: dict) -> dict | None:
-    """Son argent (lecture seule) : ce qu'il doit avoir sur lui et le détail depuis le dernier départ."""
+    """Son compte, tel que l'onglet RAVI du Compta le dit (⏳ : noté, pas encore écrit dans le tableau) :
+    ce qu'il doit avoir sur lui et le détail depuis le départ."""
     from bot.services import ravi
 
-    acc = await ravi.account(user.get("display_name") or "")
+    data = await ravi.accounts()
+    wanted = ravi.canonical(user.get("display_name") or "", [a["name"] for a in data["ravis"]])
+    acc = next((a for a in data["ravis"] if a["name"] == wanted), None)
     if acc is None:
         return None
-    return {**acc, "history": [{k: h.get(k) for k in ("when", "icon", "label", "amount")} for h in acc["history"][:15]]}
+    return {**acc, "source": data.get("source"),
+            "history": [{k: h.get(k) for k in ("when", "icon", "label", "amount", "sheet")} for h in acc["history"][:20]]}
 
 
 async def flavors() -> dict:

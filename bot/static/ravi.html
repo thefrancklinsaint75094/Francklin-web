@@ -77,6 +77,7 @@ main { padding: 0 12px; display: flex; flex-direction: column; gap: 14px; }
 .grow { flex: 1; min-width: 0; }
 .kv { display: flex; justify-content: space-between; font-size: 18px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .kv:last-child { border-bottom: 0; }
+.kv b { white-space: nowrap; margin-left: 10px; }
 .stepper { display: flex; align-items: center; gap: 8px; }
 .stepper button { width: 46px; height: 46px; border-radius: 14px; background: var(--soft); font-size: 24px; font-weight: 900; }
 .stepper b { min-width: 34px; text-align: center; font-size: 22px; }
@@ -112,15 +113,23 @@ input, textarea { width: 100%; font: inherit; font-size: 20px; color: var(--text
 .prod .nm small { display: block; font-size: 13px; color: var(--muted); font-weight: 600; }
 .warn { background: rgba(217,58,48,.12); color: var(--red); font-weight: 700; border-radius: 14px; padding: 12px; }
 .refresh { margin-left: auto; font-size: 14px; font-weight: 800; color: var(--blue); }
+.why { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.why span { background: rgba(232,137,12,.15); color: var(--orange); font-weight: 800; font-size: 14px; border-radius: 99px; padding: 5px 10px; }
+.where { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 15px; }
+.where .grow { color: var(--muted); }
+.mapb { background: var(--blue); color: #fff; font-weight: 800; font-size: 14px; border-radius: 99px; padding: 8px 12px; }
+.sec { font-size: 13px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); margin: 6px 4px -6px; }
+.ok { background: rgba(31,157,85,.12); color: var(--green); font-weight: 700; border-radius: 14px; padding: 10px 12px; font-size: 14px; }
+.pending { color: var(--orange); font-weight: 800; }
 </style>
 </head>
 <body>
 <header class="top"><h1 id="hello">Salut 👋</h1><button class="refresh" id="refresh">↻ Actualiser</button></header>
 <main id="view"><div class="card empty"><div class="e">⏳</div>Je lis les tableaux…</div></main>
 <nav class="tabs" id="tabs">
-  <button data-tab="livreurs" class="on"><span class="i">🛵</span>Livreurs</button>
-  <button data-tab="box"><span class="i">📦</span>Les box</button>
-  <button data-tab="cash"><span class="i">💶</span>Le cash</button>
+  <button data-tab="livreurs" class="on"><span class="i">🧭</span>Tournée</button>
+  <button data-tab="box"><span class="i">📦</span>Box</button>
+  <button data-tab="cash"><span class="i">💼</span>Argent</button>
   <button data-tab="plus"><span class="i">☰</span>Plus</button>
 </nav>
 <div class="sheet-bg" id="sheet-bg"></div>
@@ -171,17 +180,37 @@ const itemsText = (items) => { const e = Object.entries(items || {}); return e.l
 const errors = () => S.d.errors.length ? el("div", { class: "warn" }, "⚠️ " + S.d.errors.map(plain).join(" · ")) : null;
 
 // ------------------------------------------------------------------ LIVREURS
-function viewLivreurs() {
-  if (!S.d.livreurs.length) return [errors(), el("div", { class: "card empty" }, el("div", { class: "e" }, "🛵"), "Aucun livreur.")];
-  return [errors(), S.d.livreurs.map((lv) => el("div", { class: "card" + (lv.on_duty ? " green" : "") },
-    el("div", { class: "row" }, el("div", { class: "title grow", style: "margin:0" }, who(lv)), el("span", { class: "muted small" }, lv.on_duty ? "🟢 en service" : "⏸ pas en service")),
+// Tournée : en service d'abord, les plus urgents en tête (beaucoup de cash, presque plus de stock).
+function livreurCard(lv) {
+  const pos = lv.position;
+  return el("div", { class: "card" + (lv.reasons.length ? " orange" : lv.on_duty ? " green" : "") },
+    el("div", { class: "row" }, el("div", { class: "title grow", style: "margin:0" }, who(lv)),
+      el("span", { class: "muted small" }, lv.on_duty ? (lv.courses ? `🟢 ${lv.courses} course${lv.courses > 1 ? "s" : ""}` : "🟢 libre") : "⏸ pas en service")),
+    lv.reasons.length ? el("div", { class: "why" }, lv.reasons.map((r) => el("span", {}, r))) : null,
     el("div", { class: "have" }, el("span", { class: "muted" }, "Il a sur lui : "), itemsText(lv.items)),
     lv.cash ? el("div", { class: "cash-due" }, el("span", {}, "💶 Cash à récupérer"), el("b", {}, eur(lv.cash))) : null,
+    pos ? el("div", { class: "where" }, el("span", { class: "grow" }, `📍 position ${pos.ago}`),
+      el("button", { class: "mapb", onclick: () => openMap(pos) }, "🗺 Y ALLER")) : lv.on_duty ? el("div", { class: "where" }, el("span", { class: "grow" }, "📍 pas de position")) : null,
     el("div", { class: "btns" },
       el("button", { class: "big go", onclick: () => loadSheet(lv) }, "📦 CHARGER"),
       el("button", { class: "big grey", onclick: () => unloadSheet(lv) }, "↩️ REPRENDRE"),
       el("button", { class: "big orange-b", onclick: () => cashSheet(lv) }, "💶 CASH"),
-      el("button", { class: "big grey", onclick: () => swipeSheet(lv) }, "↔️ DONNER À…"))))];
+      el("button", { class: "big grey", onclick: () => swipeSheet(lv) }, "↔️ DONNER À…")));
+}
+function openMap(pos) {
+  const url = `https://www.google.com/maps/dir/?api=1&destination=${pos.lat},${pos.lon}`;
+  tap(); if (tg && tg.openLink) tg.openLink(url); else window.open(url, "_blank");
+}
+function viewLivreurs() {
+  if (!S.d.livreurs.length) return [errors(), el("div", { class: "card empty" }, el("div", { class: "e" }, "🛵"), "Aucun livreur.")];
+  const urgent = S.d.livreurs.filter((l) => l.on_duty && l.reasons.length);
+  const duty = S.d.livreurs.filter((l) => l.on_duty && !l.reasons.length);
+  const off = S.d.livreurs.filter((l) => !l.on_duty);
+  return [errors(),
+    urgent.length ? [el("div", { class: "sec" }, `🧭 À voir en premier · ${urgent.length}`), urgent.map(livreurCard)]
+      : el("div", { class: "ok" }, "✅ Personne d'urgent : pas de gros cash à récupérer, personne à court de stock."),
+    duty.length ? [el("div", { class: "sec" }, "🟢 En service"), duty.map(livreurCard)] : null,
+    off.length ? [el("div", { class: "sec" }, "⏸ Pas en service"), off.map(livreurCard)] : null];
 }
 
 // Compteurs − / + pour une liste de produits ; max : quantité disponible (facultatif).
@@ -274,25 +303,56 @@ function swipeSheet(lv, to) {
 }
 
 // ------------------------------------------------------------------ BOX, CASH, PLUS
-function viewBox() {
-  if (!S.d.boxes.length) return [errors(), el("div", { class: "card empty" }, el("div", { class: "e" }, "📦"), "Stock des box illisible pour l'instant.")];
-  return [errors(), S.d.boxes.map((b) => el("div", { class: "card" }, el("div", { class: "title" }, "📦 " + b.name),
-    Object.keys(b.items).length ? Object.entries(b.items).map(([p, q]) => el("div", { class: "kv" }, el("span", {}, p), el("b", {}, q))) : el("div", { class: "muted" }, "vide")))];
+// Box : réassort d'abord (produits sous leur seuil, quantité à acheter réglable, coût estimé), puis chaque box.
+function restockCard() {
+  const r = S.d.restock;
+  if (!r.alerts.length) return el("div", { class: "ok" }, "✅ Rien à racheter : tous les produits sont au-dessus de leur seuil.");
+  const buy = {};
+  r.alerts.forEach((a) => { buy[a.product] = a.buy; });
+  const cost = el("b", {});
+  const total = () => { const t = r.alerts.reduce((s, a) => s + (a.price ? a.price * (buy[a.product] || 0) : 0), 0);
+    cost.textContent = r.cost === null ? "prix d'achat illisibles" : eur(t); };
+  const box = el("div", {});
+  const draw = () => { box.replaceChildren(...r.alerts.map((a) => el("div", { class: "prod" },
+    el("div", { class: "nm" }, (a.empty ? "🔴 " : "🟠 ") + a.product,
+      el("small", {}, `reste ${a.total} (seuil ${a.seuil})` + (a.price ? ` · ${eur(a.price)} pièce` : ""))),
+    el("div", { class: "stepper" },
+      el("button", { onclick: () => { buy[a.product] = Math.max(0, buy[a.product] - 1); tap(); draw(); } }, "−"),
+      el("b", {}, buy[a.product]),
+      el("button", { onclick: () => { buy[a.product] += 1; tap(); draw(); } }, "+"))))); total(); };
+  draw();
+  S.shopping = () => r.alerts.map((a) => ({ p: a.product, q: buy[a.product] || 0, price: a.price })).filter((x) => x.q > 0);
+  return el("div", { class: "card orange" }, el("div", { class: "label" }, `🛒 Réassort · ${r.alerts.length} produit${r.alerts.length > 1 ? "s" : ""} à racheter`),
+    el("div", { class: "muted small" }, "D'après le total box + livreurs et le seuil de chaque produit. Ajuste les quantités avec − / +."),
+    box, el("div", { class: "money" }, el("span", {}, "Coût estimé"), cost));
 }
+function viewBox() {
+  const boxes = S.d.boxes.length ? S.d.boxes.map((b) => el("div", { class: "card" }, el("div", { class: "title" }, "📦 " + b.name),
+    Object.keys(b.items).length ? Object.entries(b.items).map(([p, q]) => el("div", { class: "kv" }, el("span", {}, p), el("b", {}, q))) : el("div", { class: "muted" }, "vide")))
+    : el("div", { class: "card empty" }, el("div", { class: "e" }, "📦"), "Stock des box illisible pour l'instant.");
+  return [errors(), S.d.boxes.length ? restockCard() : null, boxes];
+}
+// Les libellés du registre sont écrits pour le dispatch : ici, c'est le ravitailleur qui lit.
+const forMe = (label) => String(label || "").replace(/^Tu lui as donné/, "Le dispatch t'a donné").replace(/^Il t'a remis/, "Tu as remis au dispatch")
+  .replace(/^Charges/, "Tes charges");
 function myMoney() {
   const m = S.d.my_money;
   if (!m) return null;
   const t = m.totals, line = (label, v, sign) => v ? el("div", { class: "kv" }, el("span", {}, label), el("b", {}, (sign < 0 ? "− " : "+ ") + eur(v))) : null;
-  return el("div", { class: "card" },
+  const pending = m.history.filter((h) => h.sheet === "pending").length;
+  return el("div", { class: "card blue" },
     el("div", { class: "label" }, "💼 Mon argent"),
     el("div", { class: "muted" }, "Tu dois avoir sur toi"), el("div", { class: "huge" }, eur(m.balance)),
+    m.source === "tableau" ? el("div", { class: "ok", style: "margin-top:8px" }, "✅ Lu dans l'onglet RAVI du Compta" + (pending ? ` · ⏳ ${pending} pas encore écrit${pending > 1 ? "s" : ""}` : ""))
+      : el("div", { class: "warn", style: "margin-top:8px" }, "⚠️ Tableau RAVI pas lisible : calcul d'après le bot seulement."),
     el("div", { class: "kv", style: "margin-top:8px" }, el("span", {}, `Au départ (${m.start.when})`), el("b", {}, eur(m.start.amount))),
     line("💶 Récupéré chez les livreurs", t.recupere, 1), line("💰 Donné par le dispatch", t.depot, 1),
     line("🧾 Tes charges", t.charge, -1), line("📦 Invest", t.invest, -1), line("💸 Remis au dispatch", t.perso, -1),
     m.control ? el("div", { class: "muted small", style: "margin-top:8px" }, `🧮 Dernier comptage (${m.control.when}) : ${eur(m.control.counted)}` + (Math.abs(m.control.gap) >= 0.01 ? ` — écart ${eur(m.control.gap)}` : " — juste ✅")) : null,
     el("button", { class: "big orange-b", onclick: chargeSheet }, "🧾 J'AI PAYÉ UNE CHARGE"),
-    m.history.length ? el("div", { style: "margin-top:10px" }, m.history.map((h) => el("div", { class: "kv" },
-      el("span", {}, `${h.icon} ${h.when} · ${h.label}`), el("b", {}, (h.amount < 0 ? "− " : "+ ") + eur(Math.abs(h.amount)))))) : null);
+    m.history.length ? el("div", { style: "margin-top:10px" }, el("div", { class: "label" }, "Dernières opérations"), m.history.map((h) => el("div", { class: "kv" },
+      el("span", {}, `${h.icon} ${h.when} · ${forMe(h.label)}`, h.sheet === "pending" ? el("span", { class: "pending" }, " ⏳") : null),
+      el("b", {}, (h.amount < 0 ? "− " : "+ ") + eur(Math.abs(h.amount)))))) : null);
 }
 function chargeSheet() {
   const amount = el("input", { type: "number", inputmode: "decimal", placeholder: "Combien ? (en €)" });
@@ -323,12 +383,14 @@ function viewPlus() {
         el("div", { style: "font-weight:800" }, who(l)), Object.entries(l.flavors).map(([p, v]) => el("div", { class: "muted" }, `${p} : ${v.join(", ")}`)))) : el("div", { class: "muted" }, "Aucun goût noté.")),
     el("div", { class: "card" }, el("div", { class: "title" }, "❓ Comment ça marche"),
       el("ol", { class: "help" },
-        el("li", {}, "Onglet 🛵 Livreurs : touche le livreur."),
+        el("li", {}, "Onglet 🧭 Tournée : les livreurs à voir en premier sont en haut (beaucoup de cash, plus de stock). 🗺 Y ALLER ouvre l'itinéraire."),
         el("li", {}, "📦 CHARGER : choisis le box, puis + pour chaque produit."),
         el("li", {}, "↩️ REPRENDRE : ce que tu lui reprends retourne dans un box."),
         el("li", {}, "💶 CASH : le cash que tu lui récupères."),
         el("li", {}, "↔️ DONNER À… : d'un livreur à un autre."),
-        el("li", {}, "Regarde le récap, puis ✅ ENREGISTRER. Le livreur et le tableau sont mis à jour.")))];
+        el("li", {}, "Regarde le récap, puis ✅ ENREGISTRER. Le livreur et le tableau sont mis à jour."),
+        el("li", {}, "Onglet 📦 Box : ce qu'il faut racheter, avec le coût estimé."),
+        el("li", {}, "Onglet 💼 Argent : ton compte, lu dans l'onglet RAVI du Compta (⏳ : pas encore écrit).")))];
 }
 
 // ------------------------------------------------------------------ fenêtre, onglets

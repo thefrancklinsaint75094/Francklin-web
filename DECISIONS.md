@@ -903,3 +903,10 @@ simple qui respecte le mur de confidentialité (§12).
      recopiés dans le catalogue. Deux résultats : le bénéfice (marge sur ce qui est vendu) et la trésorerie (invest
      compris), pour ne pas compter deux fois le stock acheté. Camemberts : 7 parts au plus + « Autres », palette
      validée (daltonisme, clair / sombre), légende avec chaque montant et pourcentage.
+
+194. **Appli du ravitailleur : tournée, réassort, compte RAVI** (l'exploitant : « pousser les fonctions
+     ravitailleur au max, bien avoir avec le tableau RAVI »). Tournée triée par urgence (cash ≥ 300 €, 3 articles
+     ou moins, plus rien) avec l'itinéraire ; réassort d'après les seuils déjà dans le tableau Rechargement
+     (ORGA ⑤), quantité proposée = de quoi revenir à deux fois le seuil, coût avec les prix d'achat du Compta (gardés
+     10 min) ; son compte est celui de l'espace 💼 Ravi du dispatch (même lecture de RAVI), avec ⏳. Les lectures
+     du tableau se font l'une après l'autre (verrou du script).
