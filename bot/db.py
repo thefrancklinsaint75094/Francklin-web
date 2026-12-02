@@ -532,13 +532,23 @@ async def update_ravi_move(move_id: int, fields: dict) -> dict | None:
 
 
 async def list_ravi_moves() -> list[dict]:
-    """Mouvements non supprimés, du plus ancien au plus récent."""
-    res = await _t("ravi_moves").select("*").is_("deleted_at", "null").order("created_at").order("id").execute()
+    """Mouvements non supprimés et validés, du plus ancien au plus récent (sans les propositions du ravitailleur)."""
+    res = await (_t("ravi_moves").select("*").is_("deleted_at", "null").eq("status", "ok")
+                 .order("created_at").order("id").execute())
     return res.data
 
 
+async def list_ravi_proposals(ravitailleur: str | None = None) -> list[dict]:
+    """Dépenses et remises notées par un ravitailleur, en attente de la validation du dispatch."""
+    q = _t("ravi_moves").select("*").eq("status", "proposed").is_("deleted_at", "null")
+    if ravitailleur:
+        q = q.eq("ravitailleur", ravitailleur)
+    return (await q.order("created_at").execute()).data
+
+
 async def list_ravi_moves_to_sync() -> list[dict]:
-    res = await _t("ravi_moves").select("*").in_("sheet_state", ["pending", "remove"]).order("id").execute()
+    res = await (_t("ravi_moves").select("*").in_("sheet_state", ["pending", "remove"]).eq("status", "ok")
+                 .order("id").execute())
     return res.data
 
 

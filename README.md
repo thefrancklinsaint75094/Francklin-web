@@ -697,6 +697,13 @@ gros boutons, compteurs − / +, rien à taper sauf un montant. Quatre onglets :
   donné par le dispatch, charges, invest, remis ; ⏳ = noté dans le bot, pas encore écrit dans RAVI), ses
   dernières opérations, puis le cash à récupérer chez chaque livreur. **☰ Plus** : goûts chez les livreurs, mode
   d'emploi.
+- **🧾 NOTER UNE DÉPENSE / UNE REMISE** (💼 Argent) : 🧾 une charge, 📦 un achat de stock (invest) ou 💸 de l'argent
+  remis au dispatch — le montant, le motif et **📸 la photo du ticket** (appareil photo, réduite avant l'envoi).
+  Depuis 📦 Box, **🛒 J'AI FAIT CE RÉASSORT** remplit l'achat de stock (montant estimé, liste des produits). Le
+  dispatch reçoit la photo dans Telegram avec **✅ Valider / ❌ Refuser** (aussi dans l'appli Dispatch : 💶 Argent →
+  Ravitailleur, carte « ✅ À valider », 📸 Ticket ; pastille rouge sur l'onglet). **Rien n'est compté dans son
+  solde ni écrit dans RAVI avant ✅** ; le ravitailleur voit « ⏳ En attente du dispatch », puis est prévenu de la
+  décision. (Colonnes `status`, `photo_file_id`, `decided_by`, `decided_at` de `ravi_moves`, migration 023.)
 
 ### Le menu du livreur (gros boutons, rien à taper)
 

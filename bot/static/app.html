@@ -372,11 +372,11 @@ async function call(body) {
 // ------------------------------------------------------------------ barre d'onglets du bas
 function bars() {
   const d = S.data;
-  const counts = d ? { courses: d.pending.length, livreurs: d.livreurs.filter((l) => l.on_duty).length } : {};
+  const counts = d ? { courses: d.pending.length, livreurs: d.livreurs.filter((l) => l.on_duty).length, argent: d.to_validate || 0 } : {};
   $("tabbar").style.setProperty("--tabs", myTabs().length);
   $("tabbar").replaceChildren(...myTabs().map((t) => el("button", { class: "tab" + (S.tab === t.key ? " on" : ""), onclick: () => { tap(); go(t.key); } },
     el("span", { class: "i" }, t.icon), t.label,
-    counts[t.key] ? el("span", { class: "n" + (t.key === "courses" ? "" : " soft") }, counts[t.key]) : null)));
+    counts[t.key] ? el("span", { class: "n" + (["courses", "argent"].includes(t.key) ? "" : " soft") }, counts[t.key]) : null)));
   const sub = !TABS.some((t) => t.key === S.screen);
   $("back").classList.toggle("hidden", !sub);
   if (tg) { if (sub || $("sheet").classList.contains("open")) tg.BackButton.show(); else tg.BackButton.hide(); }
@@ -732,6 +732,16 @@ function viewRavi() {
     el("div", { class: "badge warn" }, `⚠️ ${eur(s.unassigned.total)} récupérés sans ravitailleur noté (cette semaine)`),
     s.unassigned.items.map((u) => el("div", { class: "kv small" }, el("span", {}, `${u.when} · ${u.livreur}` + (u.by ? ` · saisi par ${u.by}` : "")), el("b", {}, eur(u.amount)))),
     el("div", { class: "muted small" }, "Ce cash n'est compté chez aucun ravitailleur : note un dépôt ou un départ pour le bon ravitailleur si c'est lui qui l'a.")));
+  if (s.proposals && s.proposals.length) list.append(el("div", { class: "card alert" },
+    el("b", {}, `✅ À valider · ${s.proposals.length}`),
+    el("div", { class: "muted small" }, "Noté par le ravitailleur : compté dans son argent et écrit dans RAVI seulement après ✅."),
+    s.proposals.map((p) => el("div", { style: "margin-top:10px; padding-top:10px; border-top:1px solid var(--line)" },
+      el("div", { class: "row" }, el("span", { class: "grow" }, `${p.ravi} · ${p.label}`), el("b", {}, eur(p.amount))),
+      el("div", { class: "muted small" }, [p.when, p.motif].filter(Boolean).join(" · ")),
+      el("div", { class: "row-actions" },
+        p.photo ? el("button", { class: "btn", onclick: () => showTicket(p) }, "📸 Ticket") : el("span", { class: "btn muted" }, "sans photo"),
+        el("button", { class: "btn main", onclick: () => raviDo({ type: "rv_decide", id: p.id, ok: true }) }, "✅ Valider"),
+        el("button", { class: "btn danger", onclick: () => raviDo({ type: "rv_decide", id: p.id, ok: false }, `Refuser ${p.label} de ${eur(p.amount)} ?`) }, "❌ Refuser"))))));
   s.ravis.forEach((r) => list.append(raviCard(r)));
   if (!s.ravis.length) list.append(el("div", { class: "card empty" }, el("b", {}, "💼"), "Aucun ravitailleur."));
   wrap.append(list);
@@ -763,11 +773,21 @@ function raviCard(r) {
         h.id ? el("button", { class: "muted", style: "margin-left:6px", onclick: () => raviDo({ type: "rv_delete", id: h.id }, `Annuler ce mouvement (${h.label}, ${eur(Math.abs(h.amount))}) ?`) }, "🗑") : null)))
       : el("div", { class: "muted small", style: "margin-top:8px" }, "Aucun mouvement depuis le départ."));
 }
+async function showTicket(p) {
+  toast("Photo…");
+  const r = await call({ type: "rv_photo", id: p.id });
+  if (!r.ok) { toast(r.message || "Photo illisible"); return; }
+  openSheet(el("h3", {}, `📸 ${p.ravi} · ${p.label} · ${eur(p.amount)}`),
+    el("img", { src: r.image, alt: "ticket", style: "width:100%; border-radius:12px; margin-top:6px" }),
+    el("div", { class: "row-actions" },
+      el("button", { class: "btn main", onclick: () => raviDo({ type: "rv_decide", id: p.id, ok: true }) }, "✅ Valider"),
+      el("button", { class: "btn danger", onclick: () => raviDo({ type: "rv_decide", id: p.id, ok: false }, `Refuser ${p.label} de ${eur(p.amount)} ?`) }, "❌ Refuser")));
+}
 async function raviDo(body, question) {
   if (question && !(await confirmBox(question))) return;
   const r = await call(body);
   toast(r.message || (r.ok ? "Enregistré" : "Erreur"));
-  if (r.ok) { closeSheet(); loadSection("ravi"); }
+  if (r.ok) { closeSheet(); loadSection("ravi"); load(true); }
 }
 function raviMoveSheet(r) {
   let kind = "depot";
@@ -1057,8 +1077,9 @@ function viewPlusMenu() {
 function viewMoney() {
   const segs = [["cash", "Caisse"], ...(S.data.me.dispatch ? [["ravi", "Ravitailleur"]] : []), ["bilan", "Bilan de la nuit"]];
   if (!segs.some(([k]) => k === S.money)) S.money = "cash";
+  if (S.data.to_validate && S.money === "cash" && !S.moneyPicked) { S.money = "ravi"; loadSection("ravi"); }
   const head = el("div", { class: "seg" }, segs.map(([k, l]) => el("button", { class: S.money === k ? "on" : "",
-    onclick: () => { tap(); S.money = k; if (k !== "bilan") loadSection(k); render(); } }, l)));
+    onclick: () => { tap(); S.money = k; S.moneyPicked = true; if (k !== "bilan") loadSection(k); render(); } }, l + (k === "ravi" && S.data.to_validate ? ` (${S.data.to_validate})` : ""))));
   const body = S.money === "ravi" ? viewRavi() : S.money === "bilan" ? viewBilan() : viewCash();
   return el("div", {}, head, body);
 }

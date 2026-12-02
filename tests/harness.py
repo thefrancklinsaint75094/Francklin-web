@@ -137,14 +137,31 @@ class FakeTelegram(BaseRequest):
                              "title": params["title"], "address": params["address"]}
             return self._ok(data)
         if api in ("sendPhoto", "sendAudio"):
-            m = Msg(chat_id, next(self._ids), f"[{'photo' if api == 'sendPhoto' else 'son'}] {params.get('caption', '')}")
+            m = Msg(chat_id, next(self._ids), f"[{'photo' if api == 'sendPhoto' else 'son'}] {params.get('caption', '')}",
+                    params.get("reply_markup"))
             self.messages[(chat_id, m.message_id)] = m
-            return self._ok(self._message_json(m))
+            data = self._message_json(m)
+            if api == "sendPhoto":
+                data["photo"] = [{"file_id": f"ph{m.message_id}", "file_unique_id": f"ph{m.message_id}", "width": 1, "height": 1}]
+                data["caption"] = params.get("caption", "")
+                data.pop("text", None)
+            return self._ok(data)
         if api == "sendDocument":
             m = Msg(chat_id, next(self._ids), "[document]")
             self.messages[(chat_id, m.message_id)] = m
             data = self._message_json(m)
             data["document"] = {"file_id": "doc", "file_unique_id": "doc", "file_name": "f.csv"}
+            return self._ok(data)
+        if api == "editMessageCaption":
+            m = self.messages.get((chat_id, int(params["message_id"])))
+            if m is None:
+                return self._err(400, "Bad Request: message to edit not found")
+            m.history.append(m.text)
+            m.text, m.markup = f"[photo] {params.get('caption', '')}", params.get("reply_markup")
+            data = self._message_json(m)
+            data["photo"] = [{"file_id": "ph", "file_unique_id": "ph", "width": 1, "height": 1}]
+            data["caption"] = params.get("caption", "")
+            data.pop("text", None)
             return self._ok(data)
         if api in ("editMessageText", "editMessageReplyMarkup"):
             key = (chat_id, int(params["message_id"]))

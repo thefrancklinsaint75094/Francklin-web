@@ -994,3 +994,30 @@ async def name_done(update: Update, context):
     label = f"🏷 {texts.esc(user['display_name'])} ({texts.esc(user.get('real_name') or '?')})" if user else "OK"
     await messaging.edit(context.bot, update.effective_chat.id, update.callback_query.message.message_id, label)
     return None
+
+
+# ================================================================ dépenses du ravitailleur à valider
+
+@common.callback
+async def ravi_proposal(update: Update, context):
+    """rvp_ok:<id> / rvp_no:<id> : le dispatch valide ou refuse une dépense / remise notée par le ravitailleur."""
+    from bot.services import ravi
+
+    user = await _dispatch(update, only=True)
+    if user is None:
+        return texts.DISPATCH_ONLY, True
+    data = update.callback_query.data
+    ok, text = await ravi.decide(context.bot, user, int(data.split(":")[1]), data.startswith("rvp_ok"))
+    msg = update.callback_query.message
+    if ok:
+        try:
+            note = texts.d_ravi_decided(data.startswith("rvp_ok"), user.get("display_name") or "le dispatch")
+            if msg.photo:
+                await context.bot.edit_message_caption(msg.chat_id, msg.message_id, caption=(msg.caption_html or "") + note)
+            else:
+                await messaging.edit(context.bot, msg.chat_id, msg.message_id, (msg.text_html or "") + note)
+        except Exception:  # noqa: BLE001 — le message reste tel quel, la décision est enregistrée
+            pass
+    else:
+        await messaging.edit_markup(context.bot, msg.chat_id, msg.message_id, None)
+    return text

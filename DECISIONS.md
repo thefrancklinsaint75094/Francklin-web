@@ -910,3 +910,9 @@ simple qui respecte le mur de confidentialité (§12).
      (ORGA ⑤), quantité proposée = de quoi revenir à deux fois le seuil, coût avec les prix d'achat du Compta (gardés
      10 min) ; son compte est celui de l'espace 💼 Ravi du dispatch (même lecture de RAVI), avec ⏳. Les lectures
      du tableau se font l'une après l'autre (verrou du script).
+
+195. **Dépenses et remises du ravitailleur : avec photo, validées par le dispatch** (choix de l'exploitant). Le
+     ravitailleur ne note plus rien directement dans son compte : charge, invest et « remis » sont des propositions
+     (`status = 'proposed'`), hors de son solde et de RAVI jusqu'à ✅ du dispatch (chat ou appli) ; refusées, elles
+     restent dans la base (`refused`) sans jamais compter. Photo du ticket gardée chez Telegram (`photo_file_id`),
+     affichée dans l'appli à la demande. Les mouvements notés par le dispatch lui-même restent directs.

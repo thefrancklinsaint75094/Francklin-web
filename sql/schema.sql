@@ -235,6 +235,11 @@ create table ravi_moves (
   sheet_state  text not null default 'none'            -- copie dans COMPTA RAVI
                check (sheet_state in ('none', 'pending', 'done', 'remove', 'removed')),
   deleted_at   timestamptz,
+  status       text not null default 'ok'              -- noté par le ravitailleur : « proposed » jusqu'à la validation
+               check (status in ('ok', 'proposed', 'refused')),
+  photo_file_id text,                                  -- photo du ticket (Telegram)
+  decided_by   uuid references users(id),
+  decided_at   timestamptz,
   created_at   timestamptz not null default now()
 );
 create index ravi_moves_ravi on ravi_moves (ravitailleur, created_at);
