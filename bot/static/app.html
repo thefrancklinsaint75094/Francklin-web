@@ -18,6 +18,10 @@
   --green: #22a35a; --orange: #e8890c; --red: #e0453a; --blue: #2f7cf6; --violet: #8a5cf6;
   --radius: 16px;
 }
+:root { --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #9a9a9a; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #7a7a7a; }
+}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: var(--tg-theme-secondary-bg-color, #000000);
@@ -39,7 +43,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 
 /* ---------- barre d'onglets du bas */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--card); border-top: 1px solid var(--line);
-  display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+  display: grid; grid-template-columns: repeat(var(--tabs, 4), 1fr); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
 .tab { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 12px;
   font-size: 11px; font-weight: 600; color: var(--muted); position: relative; }
 .tab .i { font-size: 22px; line-height: 1.1; filter: grayscale(.6); opacity: .75; }
@@ -178,6 +182,26 @@ select { width: 100%; font: inherit; color: var(--text); background: var(--soft)
 .row-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .row-actions .btn { flex: 1; min-width: 30%; }
 .loading { text-align: center; color: var(--muted); padding: 40px; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 12px; }
+.kpi { background: var(--card); border-radius: 14px; padding: 10px 8px; text-align: center; }
+.kpi b { display: block; font-size: 19px; letter-spacing: -.3px; }
+.kpi span { color: var(--muted); font-size: 11px; }
+.kpi.neg b { color: var(--red); }
+.donut-wrap { display: flex; gap: 14px; align-items: center; }
+.donut { flex: none; width: 136px; height: 136px; }
+.donut text { fill: var(--text); font-weight: 700; }
+.donut .sub { fill: var(--muted); font-weight: 500; }
+.legend { flex: 1; min-width: 0; }
+.legend button { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; padding: 4px 0; font-size: 13px; }
+.legend button.on { font-weight: 700; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; margin-top: 4px; }
+.legend .n { flex: 1; min-width: 0; word-break: break-word; }
+.legend .v { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.bars svg { width: 100%; height: 150px; display: block; }
+.bars text { fill: var(--muted); font-size: 10px; }
+.bars .val { fill: var(--text); font-weight: 600; }
+.split { display: flex; height: 10px; border-radius: 6px; overflow: hidden; gap: 2px; margin: 8px 0 4px; }
+.calc .kv b.minus { color: var(--muted); }
 .card.alert { box-shadow: inset 0 0 0 2px var(--red); }
 .card.fresh { animation: fresh 1.6s ease 3; }
 @keyframes fresh { 0% { box-shadow: inset 0 0 0 3px var(--orange); } 100% { box-shadow: inset 0 0 0 0 transparent; } }
@@ -229,8 +253,10 @@ const TABS = [
   { key: "courses", icon: "🚚", label: "Courses" },
   { key: "livreurs", icon: "🛵", label: "Livreurs" },
   { key: "argent", icon: "💶", label: "Argent" },
+  { key: "compta", icon: "📊", label: "Compta", dispatch: true },
   { key: "plus", icon: "☰", label: "Plus" },
 ];
+const myTabs = () => TABS.filter((t) => !t.dispatch || (S.data && S.data.me.dispatch));
 const PLUS = [
   { key: "stock", icon: "📦", label: "Stock", about: "box et livreurs, recharger, transfert" },
   { key: "products", icon: "🍾", label: "Produits", about: "catalogue, surnoms, goûts" },
@@ -347,7 +373,8 @@ async function call(body) {
 function bars() {
   const d = S.data;
   const counts = d ? { courses: d.pending.length, livreurs: d.livreurs.filter((l) => l.on_duty).length } : {};
-  $("tabbar").replaceChildren(...TABS.map((t) => el("button", { class: "tab" + (S.tab === t.key ? " on" : ""), onclick: () => { tap(); go(t.key); } },
+  $("tabbar").style.setProperty("--tabs", myTabs().length);
+  $("tabbar").replaceChildren(...myTabs().map((t) => el("button", { class: "tab" + (S.tab === t.key ? " on" : ""), onclick: () => { tap(); go(t.key); } },
     el("span", { class: "i" }, t.icon), t.label,
     counts[t.key] ? el("span", { class: "n" + (t.key === "courses" ? "" : " soft") }, counts[t.key]) : null)));
   const sub = !TABS.some((t) => t.key === S.screen);
@@ -365,14 +392,14 @@ function go(key) {
   $("title").textContent = SCREENS.find((s) => s.key === key).label;
   if (key === "argent") loadSection(S.money === "bilan" ? null : S.money);
   if (key === "history") { if (S.hist === "feed") loadFeed(false); else loadSection("actions"); }
-  if (["stock", "products", "team"].includes(key)) loadSection(key);
+  if (["stock", "products", "team", "compta"].includes(key)) loadSection(key);
   bars(); render();
 }
 
 // ------------------------------------------------------------------ écrans
 function render() {
   if (!S.data) return;
-  const views = { courses: viewCourses, livreurs: viewLivreurs, argent: viewMoney, plus: viewPlusMenu, stock: viewStock,
+  const views = { courses: viewCourses, livreurs: viewLivreurs, argent: viewMoney, compta: viewCompta, plus: viewPlusMenu, stock: viewStock,
                   products: viewProducts, history: viewHistory, team: viewTeam, settings: viewPlus };
   const v = views[S.screen]();
   const fab = el("button", { class: "fab", "aria-label": "Ajouter", onclick: quickActions }, "＋");
@@ -884,6 +911,137 @@ async function quickActions() {
       tile("🔄", "Recharger", "produits à un livreur", () => restockForm(false)),
       tile("💶", "Cash récupéré", "argent d'un livreur", () => restockForm(true)),
       tile("↔️", "Transfert", "d'un livreur à un autre", swipeForm, true)));
+}
+
+// ------------------------------------------------------------------ 📊 Compta (dispatch) : la semaine depuis le reset
+const SERIES = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6", "--s7", "--s8"];
+const color = (k, name) => `var(${name === "Autres" ? "--s8" : SERIES[k % 7]})`;
+const pct = (v, total) => total ? Math.round(v * 100 / total) + " %" : "";
+
+// Camembert (anneau) : une couleur par part dans l'ordre fixe, 2 px d'écart entre les parts, total au centre ;
+// une part touchée (ou sa ligne de légende) s'affiche au centre.
+function donut(parts, key) {
+  const total = parts.reduce((t, p) => t + p.value, 0);
+  const sel = S.pie && S.pie[key] !== undefined ? S.pie[key] : null;
+  const pick = (k) => { S.pie = Object.assign({}, S.pie, { [key]: sel === k ? undefined : k }); tap(); render(); };
+  const ns = "http://www.w3.org/2000/svg", r = 54, cx = 68, cy = 68, w = 22;
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 136 136"); svg.setAttribute("class", "donut"); svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", parts.map((p) => `${p.name} ${eur(p.value)}`).join(", "));
+  let a = -Math.PI / 2;
+  parts.forEach((p, k) => {
+    const da = total ? p.value / total * Math.PI * 2 : 0;
+    const path = document.createElementNS(ns, parts.length === 1 ? "circle" : "path");
+    if (parts.length === 1) { path.setAttribute("cx", cx); path.setAttribute("cy", cy); path.setAttribute("r", r); }
+    else {
+      const x1 = cx + r * Math.cos(a), y1 = cy + r * Math.sin(a), x2 = cx + r * Math.cos(a + da), y2 = cy + r * Math.sin(a + da);
+      path.setAttribute("d", `M ${x1} ${y1} A ${r} ${r} 0 ${da > Math.PI ? 1 : 0} 1 ${x2} ${y2}`);
+    }
+    path.setAttribute("fill", "none"); path.setAttribute("stroke", color(k, p.name));
+    path.setAttribute("stroke-width", sel === k ? w + 6 : w); path.style.opacity = sel === null || sel === k ? 1 : .35;
+    path.addEventListener("click", () => pick(k));
+    const t = document.createElementNS(ns, "title"); t.textContent = `${p.name} : ${eur(p.value)} (${pct(p.value, total)})`; path.append(t);
+    svg.append(path);
+    if (parts.length > 1) {                     // 2 px d'écart entre deux parts, couleur de la carte
+      const gap = document.createElementNS(ns, "line");
+      gap.setAttribute("x1", cx + (r - w) * Math.cos(a)); gap.setAttribute("y1", cy + (r - w) * Math.sin(a));
+      gap.setAttribute("x2", cx + (r + w) * Math.cos(a)); gap.setAttribute("y2", cy + (r + w) * Math.sin(a));
+      gap.setAttribute("stroke", "var(--card)"); gap.setAttribute("stroke-width", 2); svg.append(gap);
+    }
+    a += da;
+  });
+  const shown = sel !== null && parts[sel] ? parts[sel] : null;
+  const big = document.createElementNS(ns, "text");
+  big.setAttribute("x", cx); big.setAttribute("y", cy + 2); big.setAttribute("text-anchor", "middle"); big.setAttribute("font-size", "15");
+  big.textContent = eur(shown ? shown.value : total); svg.append(big);
+  const sub = document.createElementNS(ns, "text");
+  sub.setAttribute("x", cx); sub.setAttribute("y", cy + 18); sub.setAttribute("text-anchor", "middle"); sub.setAttribute("font-size", "10");
+  sub.setAttribute("class", "sub"); sub.textContent = shown ? pct(shown.value, total) : "total"; svg.append(sub);
+  const legend = el("div", { class: "legend" }, parts.map((p, k) => el("button", { class: sel === k ? "on" : "", onclick: () => pick(k) },
+    el("i", { style: `background:${color(k, p.name)}` }),
+    el("span", { class: "n" }, p.name, el("span", { class: "v" }, `${eur(p.value)} · ${pct(p.value, total)}`)))));
+  return el("div", { class: "donut-wrap" }, svg, legend);
+}
+
+// Barres : le CA de chaque nuit (une seule série : pas de légende), valeur au-dessus de chaque barre.
+function nightBars(nights) {
+  const ns = "http://www.w3.org/2000/svg", W = 340, H = 150, top = 18, bottom = 22;
+  const max = Math.max(1, ...nights.map((n) => n.total));
+  const svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const step = W / Math.max(1, nights.length), bw = Math.min(38, step - 10);
+  nights.forEach((n, k) => {
+    const h = (H - top - bottom) * n.total / max, x = k * step + (step - bw) / 2, y = H - bottom - h;
+    const rect = document.createElementNS(ns, "path");
+    const rr = Math.min(4, h / 2);
+    rect.setAttribute("d", `M ${x} ${H - bottom} V ${y + rr} Q ${x} ${y} ${x + rr} ${y} H ${x + bw - rr} Q ${x + bw} ${y} ${x + bw} ${y + rr} V ${H - bottom} Z`);
+    rect.setAttribute("fill", "var(--s1)");
+    const t = document.createElementNS(ns, "title"); t.textContent = `${n.label} : ${eur(n.total)}`; rect.append(t);
+    svg.append(rect);
+    const v = document.createElementNS(ns, "text"); v.setAttribute("x", x + bw / 2); v.setAttribute("y", y - 4);
+    v.setAttribute("text-anchor", "middle"); v.setAttribute("class", "val"); v.textContent = Math.round(n.total) + " €"; svg.append(v);
+    const d = new Date(n.day + "T12:00:00");
+    const lab = document.createElementNS(ns, "text"); lab.setAttribute("x", x + bw / 2); lab.setAttribute("y", H - 6);
+    lab.setAttribute("text-anchor", "middle");
+    lab.textContent = d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" }); svg.append(lab);
+  });
+  return el("div", { class: "bars" }, svg);
+}
+
+function viewCompta() {
+  const wait = sectionState("compta"); if (wait) return wait;
+  const c = S.cache.compta, ca = c.ca, sp = c.spent;
+  const kpi = (label, v, note) => el("div", { class: "kpi" + (v !== null && v < 0 ? " neg" : "") },
+    el("b", {}, v === null ? "—" : eur(v)), el("span", {}, label), note ? el("span", { style: "display:block" }, note) : null);
+  const wrap = el("div", {},
+    el("div", { class: "h2", style: "margin-top:4px" }, `Semaine depuis ${c.since}`, refreshBtn("compta")),
+    el("div", { class: "kpis" }, kpi("Chiffre d'affaires", ca.total), kpi("Bénéfice", c.profit), kpi("Trésorerie", c.cashflow)));
+  const list = el("div", { class: "list", style: "margin-top:10px" });
+  // CA
+  list.append(el("div", { class: "card" },
+    el("div", { class: "row" }, el("b", { class: "grow" }, "💰 Chiffre d'affaires"), el("span", { class: "muted small" },
+      `${plural(ca.courses, "course")} · ${plural(ca.sales, "vente")} en récap`)),
+    ca.total ? el("div", { class: "split" },
+      ca.especes ? el("div", { style: `flex:${ca.especes};background:var(--s3)` }) : null,
+      ca.virement ? el("div", { style: `flex:${ca.virement};background:var(--s1)` }) : null) : null,
+    el("div", { class: "row small" }, el("span", { class: "grow" }, el("i", { style: "display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--s3);margin-right:6px" }), `Espèces ${eur(ca.especes)} · ${pct(ca.especes, ca.total)}`),
+      el("span", {}, el("i", { style: "display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--s1);margin-right:6px" }), `CB / virement ${eur(ca.virement)}`)),
+    ca.nights.length ? nightBars(ca.nights) : el("div", { class: "muted small", style: "margin-top:8px" }, "Rien de vendu cette semaine.")));
+  // Répartition
+  const views = [["by_product", "Produits"], ["by_livreur", "Livreurs"], ["by_franchise", "Franchisés"]];
+  const cur = S.pieView || "by_product";
+  list.append(el("div", { class: "card" }, el("b", {}, "🥧 Répartition du chiffre d'affaires"),
+    el("div", { class: "seg", style: "margin:8px 0 10px;background:var(--soft)" }, views.map(([k, l]) =>
+      el("button", { class: cur === k ? "on" : "", onclick: () => { S.pieView = k; tap(); render(); } }, l))),
+    ca[cur].length ? donut(ca[cur], cur) : el("div", { class: "muted small" }, "Rien pour l'instant.")));
+  // Bénéfice
+  const line = (label, v, minus) => el("div", { class: "kv small" }, el("span", {}, label), el("b", { class: minus ? "minus" : "" }, (minus ? "− " : "") + eur(v)));
+  list.append(el("div", { class: "card calc" }, el("b", {}, "📈 Bénéfice"),
+    line("Chiffre d'affaires", ca.total),
+    c.goods === null ? el("div", { class: "kv small" }, el("span", {}, "Coût des produits vendus"), el("b", { class: "minus" }, "illisible"))
+      : line("Coût des produits vendus (prix d'achat)", c.goods, true),
+    line("Charges des livreurs", sp.charges_livreurs, true), line("Paye des livreurs", sp.paye, true),
+    line("Charges du ravitailleur", sp.charges_ravi, true),
+    el("div", { class: "kv" }, el("b", {}, "= Bénéfice"), el("b", { style: c.profit < 0 ? "color:var(--red)" : "" }, c.profit === null ? "—" : eur(c.profit))),
+    c.goods === null ? el("div", { class: "badge warn", style: "margin-top:6px" }, "⚠️ Prix d'achat illisibles (tableau Compta, onglet STOCK, ligne 3) : script Google à mettre à jour ?") : null,
+    c.unpriced.length ? el("div", { class: "muted small", style: "margin-top:6px" }, `⚠️ Sans prix d'achat (pas comptés dans le coût) : ${c.unpriced.join(", ")}`) : null,
+    el("div", { class: "muted small", style: "margin-top:6px" }, `Trésorerie = CA − charges − paye − invest (${eur(sp.invest)}) : l'argent gagné ou dépensé cette semaine, achats de stock compris.`)));
+  // Dépenses
+  const spent = [["Charges livreurs", sp.charges_livreurs], ["Paye livreurs", sp.paye], ["Charges ravitailleur", sp.charges_ravi],
+                 ["Invest (stock)", sp.invest]].filter(([, v]) => v > 0).map(([name, value]) => ({ name, value }));
+  list.append(el("div", { class: "card" }, el("b", {}, "🧾 Dépenses et invest"),
+    el("div", { style: "margin-top:10px" }, spent.length ? donut(spent, "spent") : el("div", { class: "muted small" }, "Aucune dépense cette semaine.")),
+    sp.remis ? el("div", { class: "muted small", style: "margin-top:8px" }, `💸 Remis par le ravitailleur au dispatch : ${eur(sp.remis)} (pas une dépense)`) : null));
+  // Où est l'argent
+  const m = c.money;
+  const where = (label, v, note) => el("div", { class: "kv" }, el("span", {}, label, note ? el("div", { class: "muted small" }, note) : null),
+    el("b", {}, v === null || v === undefined ? "illisible" : eur(v)));
+  list.append(el("div", { class: "card" }, el("b", {}, "📍 Où est l'argent"),
+    where("🛵 Chez les livreurs (espèces)", m.livreurs, "à récupérer"),
+    where("💼 Chez le ravitailleur", m.ravitailleur, "son solde (RAVI)"),
+    where("💳 Virements reçus", m.virements, "cette semaine"),
+    where("💸 Remis au dispatch", m.remis, "par le ravitailleur, cette semaine")));
+  wrap.append(list);
+  return wrap;
 }
 
 function viewPlusMenu() {

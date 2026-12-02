@@ -848,6 +848,12 @@ async def section(name: str, viewer: dict, body: dict | None = None) -> dict:
                 "ravitailleurs": await restock_text._ravitailleurs(), "boxes": list(config.get().boxes),
                 "products": [p["name"] for p in await db.list_products()],
                 "can_order": common.can_order(viewer), "dispatch": common.is_dispatch(viewer)}
+    if name == "compta":
+        if not common.is_dispatch(viewer):
+            return {"ok": False, "error": texts.DISPATCH_ONLY}
+        from bot.services import compta
+
+        return await compta.week()
     if name == "actions":
         if not common.is_dispatch(viewer):
             return {"ok": False, "error": texts.DISPATCH_ONLY}

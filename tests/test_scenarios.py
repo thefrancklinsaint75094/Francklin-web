@@ -4806,3 +4806,52 @@ async def test_app_live_suggests_and_alerts(h, monkeypatch):
                                      headers={"X-Init-Data": _init_data(DISPATCH)})).json()
     assert r["ok"] and [o["id"] for o in r["options"]][:2] == [l2["id"], l1["id"]]
     assert {o["stock"] for o in r["options"]} == {"unknown"}
+
+
+async def test_app_compta_week(h, monkeypatch):
+    """Onglet 📊 Compta : CA de la semaine (courses + récaps de ventes), espèces / virement, parts par livreur,
+    franchisé et produit ; coût des produits vendus avec les prix d'achat du tableau (un produit sans prix est
+    signalé) ; dépenses (charges, paye, charges et invest du ravitailleur, remis) ; bénéfice et trésorerie."""
+    from bot import web
+    from bot.services import compta, sheets
+
+    monkeypatch.setenv("GOOGLE_SHEETS_WEBHOOK_URL", "https://script.google.com/macros/s/x/exec")
+    monkeypatch.setenv("GOOGLE_SHEETS_SECRET", "s")
+    for name in ("US", "DIV"):
+        await db.create_product(name, name.lower(), [])
+
+    async def fake_action(action, client=None, payload=None, **kw):
+        if action == "compta_prices":
+            return {"ok": True, "prices": {"US": 10, "DIV": 0}}       # DIV : pas de prix d'achat
+        return {"ok": False, "error": "pas de tableau dans ce test"}
+
+    monkeypatch.setattr(sheets, "fetch_action", fake_action)
+    f1, _, (l1, l2) = await setup_network(h)
+    admin = await db.get_user_by_tg(DISPATCH)
+    r1 = await register(h, R1, "ravitailleur", "Sam")
+    now = now_utc().isoformat()
+    for price, pay, products in ((60, "especes", "2 US"), (90, "virement", "1 US + 1 DIV")):
+        await db._t("courses").insert({"franchise_id": f1["id"], "livreur_id": l1["id"], "status": "delivered",
+                                       "address": "1 rue X 75001 Paris", "postal_code": "75001", "district": "Paris 1er", "lat": 48.86, "lon": 2.34,
+                                       "products": products, "price": price,
+                                       "payment": pay, "delivered_at": now, "raw_message": "x"}).execute()
+    await db.create_sales([{"livreur_name": l2["display_name"], "livreur_id": l2["id"], "by_user_id": admin["id"],
+                            "payment": "especes", "product": "US", "qty": 3, "price": 100}])
+    await db.create_expense({"livreur_id": l1["id"], "by_user_id": admin["id"], "kind": "charges", "amount": 20})
+    await db.create_expense({"livreur_id": l1["id"], "by_user_id": admin["id"], "kind": "paye", "amount": 50})
+    for kind, amount in (("charge", 15), ("invest", 200), ("perso", 300), ("depot", 400)):
+        await db.create_ravi_move({"ravitailleur": r1["display_name"], "kind": kind, "amount": amount,
+                                   "by_user_id": admin["id"]})
+    data = await compta.week()
+    ca = data["ca"]
+    assert (ca["total"], ca["especes"], ca["virement"], ca["courses"], ca["sales"]) == (250, 160, 90, 2, 1)
+    assert sum(n["total"] for n in ca["nights"]) == 250
+    assert {x["name"]: x["value"] for x in ca["by_franchise"]} == {f1["display_name"]: 150, compta.SALES_LABEL: 100}
+    assert {x["name"] for x in ca["by_product"]} == {"US", "DIV"} or {x["name"] for x in ca["by_product"]} == {"US"}
+    assert data["goods"] == 10 * (2 + 1 + 3) and data["unpriced"] == ["DIV"]
+    assert data["spent"] == {"charges_livreurs": 20, "paye": 50, "charges_ravi": 15, "invest": 200, "remis": 300}
+    assert data["profit"] == 250 - 60 - 20 - 50 - 15
+    assert data["cashflow"] == 250 - 20 - 50 - 15 - 200
+    assert data["money"]["virements"] == 90 and data["money"]["remis"] == 300
+    assert (await web.section("compta", f1))["ok"] is False                     # dispatch seulement
+    assert compta.shares({str(i): 10 - i for i in range(10)}, top=3)[-1] == {"name": "Autres", "value": 28}
