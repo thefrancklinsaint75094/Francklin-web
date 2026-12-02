@@ -134,7 +134,7 @@ async def _my_money(user: dict) -> dict | None:
     acc = next((a for a in data["ravis"] if a["name"] == wanted), None)
     if acc is None:
         return None
-    return {**acc, "source": data.get("source"),
+    return {**acc, "source": data.get("source"), "proposals": await ravi.proposals(acc["name"]),
             "history": [{k: h.get(k) for k in ("when", "icon", "label", "amount", "sheet")} for h in acc["history"][:20]]}
 
 
@@ -180,11 +180,23 @@ async def act(context, user: dict, body: dict) -> dict:
     from bot.services import restock_text as ravi_text
 
     kind = body.get("type")
-    if kind == "charge":                               # il note une charge payée avec l'argent récupéré
+    if kind in ("charge", "propose"):                  # charge, invest ou remise : à valider par le dispatch
+        import base64
+        import binascii
+
         from bot.services import ravi
 
-        move, text = await ravi.add_move(context.bot, user, user.get("display_name") or "", "charge",
-                                         body.get("amount"), body.get("motif"))
+        photo = None
+        raw = str(body.get("photo") or "")
+        if raw:
+            try:
+                photo = base64.b64decode(raw.split(",", 1)[-1], validate=True)
+            except (binascii.Error, ValueError):
+                return {"ok": False, "message": "La photo n'est pas lisible, reprends-la."}
+            if len(photo) > ravi.MAX_PHOTO:
+                return {"ok": False, "message": "Photo trop lourde, reprends-la."}
+        move, text = await ravi.propose(context.bot, user, str(body.get("kind") or "charge"), body.get("amount"),
+                                        body.get("motif"), photo)
         return {"ok": move is not None, "message": text}
     if kind not in ("prepare", "commit"):
         return {"ok": False, "message": "Je n'ai pas compris."}

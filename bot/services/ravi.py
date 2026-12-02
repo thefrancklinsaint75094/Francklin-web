@@ -21,7 +21,7 @@ import logging
 import re
 from datetime import date, datetime, time, timedelta
 
-from bot import config, db, messaging, texts
+from bot import config, db, keyboards, messaging, texts
 from bot.config import PARIS
 from bot.timeutil import night_start_date, now_utc, parse_ts, to_paris
 
@@ -491,6 +491,71 @@ async def edit(actor: dict, move_id: int, kind: str, amount, motif: str | None) 
                                 "before": {k: move.get(k) for k in ("kind", "amount", "motif")}})
     await sync_sheet()
     return True, "✅ Mouvement corrigé (base et RAVI)."
+
+
+PROPOSABLE = ("charge", "invest", "perso")
+MAX_PHOTO = 5 * 1024 * 1024
+
+
+async def propose(bot, actor: dict, kind: str, amount, motif: str | None,
+                  photo: bytes | None = None) -> tuple[dict | None, str]:
+    """Le ravitailleur note une charge, un achat de stock (invest) ou de l'argent remis au dispatch, avec la photo
+    du ticket : envoyé au dispatch avec ✅ / ❌. Rien n'est compté ni écrit dans RAVI avant la validation."""
+    from telegram.error import TelegramError
+
+    name = canonical(actor.get("display_name"), await names())
+    amount = clean_amount(amount)
+    if name is None:
+        return None, texts.RAVI_UNKNOWN
+    if kind not in PROPOSABLE:
+        return None, texts.NOT_FOR_YOU
+    if amount is None:
+        return None, texts.RAVI_AMOUNT
+    motif = " ".join(str(motif or "").split())[:MAX_MOTIF] or None
+    move = await db.create_ravi_move({"ravitailleur": name, "kind": kind, "amount": amount, "motif": motif,
+                                      "by_user_id": actor["id"], "status": "proposed", "sheet_state": "none"})
+    text = texts.d_ravi_proposal(name, kind, amount, motif, bool(photo))
+    markup = keyboards.ravi_proposal(move["id"])
+    if photo:
+        try:
+            sent = await bot.send_photo(config.get().dispatch_telegram_id, photo=photo, caption=text, reply_markup=markup)
+            await db.update_ravi_move(move["id"], {"photo_file_id": sent.photo[-1].file_id})
+            await db.add_feed(text, False, True)
+        except (TelegramError, IndexError) as exc:
+            log.warning("Photo du ravitailleur pas envoyée : %s", exc)
+            await messaging.notify_dispatch(bot, text, markup, team=False, important=True)
+    else:
+        await messaging.notify_dispatch(bot, text, markup, team=False, important=True)
+    await db.log_event("ravi_propose", user_id=actor["id"], payload={"move": move["id"], "kind": kind})
+    return move, texts.RAVI_PROPOSED
+
+
+async def decide(bot, actor: dict, move_id: int, ok: bool) -> tuple[bool, str]:
+    """✅ / ❌ du dispatch sur une proposition du ravitailleur. Validée : comptée et écrite dans RAVI."""
+    from bot.services import sheets
+
+    move = await db.get_ravi_move(int(move_id))
+    if not move or move.get("status") != "proposed" or move.get("deleted_at"):
+        return False, texts.ALREADY_HANDLED
+    fields = {"status": "ok" if ok else "refused", "decided_by": actor["id"], "decided_at": now_utc().isoformat()}
+    if ok:
+        fields["sheet_state"] = "pending" if sheets.enabled() else "none"
+    await db.update_ravi_move(move["id"], fields)
+    await db.log_event("ravi_decide", user_id=actor["id"], payload={"move": move["id"], "ok": ok})
+    if ok:
+        await sync_sheet()
+    acc = await account(move["ravitailleur"]) if ok else None
+    target = await _ravi_user(move["ravitailleur"])
+    if target:
+        await messaging.send(bot, target, texts.ravi_decided(ok, move["kind"], float(move["amount"]), move.get("motif"),
+                                                             acc["balance"] if acc else None))
+    return True, "✅ Validé : compté et écrit dans RAVI." if ok else "❌ Refusé."
+
+
+async def proposals(name: str | None = None) -> list[dict]:
+    return [{"id": m["id"], "ravi": m["ravitailleur"], "kind": m["kind"], "label": texts.RAVI_PROPOSE_LABEL.get(m["kind"], m["kind"]),
+             "amount": float(m["amount"]), "motif": m.get("motif"), "when": when(m["created_at"]),
+             "photo": bool(m.get("photo_file_id"))} for m in await db.list_ravi_proposals(name)]
 
 
 # ---------------------------------------------------------------- copie dans le Compta (onglet RAVI)

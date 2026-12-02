@@ -474,6 +474,10 @@ def sales_confirm(partial: bool = False) -> M:
               [B("❌ Tout annuler" if partial else "❌ Annuler", callback_data="sl_x")]])
 
 
+def ravi_proposal(move_id: int) -> M:
+    return M([[B("✅ Valider", callback_data=f"rvp_ok:{move_id}"), B("❌ Refuser", callback_data=f"rvp_no:{move_id}")]])
+
+
 def sales_add_who(livreurs: list[str]) -> M:
     return M([[B(name, callback_data=f"sl_add:{i}")] for i, name in enumerate(livreurs)])
 

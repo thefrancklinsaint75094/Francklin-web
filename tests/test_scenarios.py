@@ -4429,14 +4429,38 @@ async def test_ravi_money_space(h, monkeypatch):
         assert (await mine())["balance"] == 100
         assert (await post("/api/action", DISPATCH, type="rv_move", ravi=name, kind="perso", amount=0))["ok"] is False
 
-        # Le ravitailleur voit son solde et note une charge (le dispatch est prévenu) ; rien d'autre.
+        # Le ravitailleur voit son solde et note une charge : rien n'est compté avant la validation du dispatch
+        # (✅ dans le chat) ; validée, elle est comptée et écrite dans RAVI. Il ne note rien d'autre directement.
         board = await post("/api/ravi/board", R1)
         assert board["my_money"]["balance"] == 100
         assert (await post("/api/ravi/action", R1, type="charge", amount="30", motif="essence"))["ok"]
-        assert "a noté une charge" in h.tg.last(DISPATCH).text
+        ask = h.tg.last(DISPATCH)
+        assert "a noté 🧾 une charge" in ask.text and [d for _, d in ask.buttons][0].startswith("rvp_ok:")
+        assert (await mine())["balance"] == 100
+        assert (await post("/api/ravi/board", R1))["my_money"]["proposals"][0]["amount"] == 30
+        assert (await post("/api/section", DISPATCH, name="ravi"))["proposals"][0]["kind"] == "charge"
+        await h.press_data(R1, ask, ask.buttons[0][1])                       # pas au ravitailleur de valider
+        assert (await mine())["balance"] == 100
+        await h.press_data(DISPATCH, ask, ask.buttons[0][1])
+        assert "✅ Validé" in h.tg.messages[(DISPATCH, ask.message_id)].text
+        assert "✅ Le dispatch a validé" in h.tg.last(R1).text
+        assert calls[-1]["op"] == "add" and calls[-1]["type"] == "Charge" and calls[-1]["montant"] == 30
         assert (await ravi.add_move(h.app.bot, r1, name, "invest", 5, None))[0] is None
         acc = await mine()
         assert acc["balance"] == 70 and acc["totals"]["charge"] == 30
+        # Un achat de stock avec la photo du ticket, refusé dans l'appli : jamais compté.
+        import base64
+
+        jpeg = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xd9").decode()
+        assert (await post("/api/ravi/action", R1, type="propose", kind="invest", amount="120", motif="réassort",
+                           photo=jpeg))["ok"]
+        prop = (await post("/api/section", DISPATCH, name="ravi"))["proposals"][0]
+        assert prop["photo"] and prop["kind"] == "invest"
+        assert h.tg.last(DISPATCH).text.startswith("[photo] 💼")
+        assert (await post("/api/action", DISPATCH, type="rv_decide", id=prop["id"], ok=False))["ok"]
+        assert "❌ Le dispatch a refusé" in h.tg.last(R1).text
+        assert (await mine())["balance"] == 70 and (await post("/api/section", DISPATCH, name="ravi"))["proposals"] == []
+        assert (await post("/api/action", DISPATCH, type="rv_decide", id=prop["id"], ok=True))["ok"] is False
 
         # Annuler le « remis » : sa ligne est effacée de RAVI.
         perso = next(x for x in acc["history"] if x["kind"] == "perso")

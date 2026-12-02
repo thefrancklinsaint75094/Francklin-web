@@ -166,6 +166,7 @@ async def board(viewer: dict) -> dict:
         "routes": _routes(assigned, livreurs, positions, users, viewer),
         "chapters": _chapters(viewer),
         "alerts": {"pending_minutes": PENDING_ALERT_MINUTES},
+        "to_validate": len(await db.list_ravi_proposals()) if common.is_dispatch(viewer) else 0,
         "suggest": await _suggestions(pending[:SUGGEST_MAX]) if common.is_admin(viewer) else {},
     }
 
@@ -406,7 +407,7 @@ async def _act(request: web.Request, admin: dict, body: dict) -> dict:
 ORDER_ACTIONS = ("order_analyse", "order_send", "order_drop", "order_pick")
 TEXT_FORMS = ("ravi_prepare", "ravi_commit", "swipe_prepare", "swipe_commit", "sales_prepare", "sales_commit")
 CATALOG_ACTIONS = ("catalog_add", "catalog_edit", "catalog_delete")
-RAVI_ACTIONS = ("rv_move", "rv_start", "rv_count", "rv_align", "rv_delete")
+RAVI_ACTIONS = ("rv_move", "rv_start", "rv_count", "rv_align", "rv_delete", "rv_decide", "rv_photo")
 USER_ACTIONS = ("user_rename", "user_prenom", "user_role", "user_sheet_name", "user_ban", "user_unban",
                 "user_delete", "user_approve", "user_reject")
 
@@ -611,6 +612,18 @@ async def _ravi(context, admin: dict, kind: str, body: dict) -> dict:
         move, text = await ravi.count(admin, name, body.get("amount"))
     elif kind == "rv_align":
         move, text = await ravi.align(admin, body.get("id") or 0)
+    elif kind == "rv_decide":                           # dépense / remise du ravitailleur : ✅ ou ❌
+        ok, text = await ravi.decide(context.bot, admin, body.get("id") or 0, bool(body.get("ok")))
+        return {"ok": ok, "message": text}
+    elif kind == "rv_photo":                            # photo du ticket, pour l'afficher dans l'appli
+        import base64
+
+        move = await db.get_ravi_move(int(body.get("id") or 0))
+        if not move or not move.get("photo_file_id"):
+            return {"ok": False, "message": "Pas de photo."}
+        file = await context.bot.get_file(move["photo_file_id"])
+        data = bytes(await file.download_as_bytearray())
+        return {"ok": True, "image": "data:image/jpeg;base64," + base64.b64encode(data).decode()}
     else:
         ok, text = await ravi.delete(admin, body.get("id") or 0)
         return {"ok": ok, "message": text}
@@ -865,7 +878,7 @@ async def section(name: str, viewer: dict, body: dict | None = None) -> dict:
             return {"ok": False, "error": texts.DISPATCH_ONLY}
         from bot.services import ravi
 
-        return {"ok": True, **await ravi.accounts()}
+        return {"ok": True, **await ravi.accounts(), "proposals": await ravi.proposals()}
     return {"ok": False, "error": "Écran inconnu."}
 
 
@@ -893,7 +906,7 @@ async def _action(request: web.Request) -> web.Response:
 def build(ptb_app) -> web.Application:
     from bot import web_livreur, web_ravi
 
-    app = web.Application(client_max_size=64 * 1024)
+    app = web.Application(client_max_size=6 * 1024 * 1024)      # photo du ticket du ravitailleur (compressée)
     app[PTB] = ptb_app
     app.router.add_get("/", _index)
     web_livreur.routes(app)

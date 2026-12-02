@@ -121,6 +121,10 @@ input, textarea { width: 100%; font: inherit; font-size: 20px; color: var(--text
 .sec { font-size: 13px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); margin: 6px 4px -6px; }
 .ok { background: rgba(31,157,85,.12); color: var(--green); font-weight: 700; border-radius: 14px; padding: 10px 12px; font-size: 14px; }
 .pending { color: var(--orange); font-weight: 800; }
+.photo { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.photo img { width: 74px; height: 74px; object-fit: cover; border-radius: 12px; }
+.photo label { flex: 1; text-align: center; padding: 16px 10px; border-radius: 14px; background: var(--soft); font-weight: 800; border: 2px dashed var(--line); cursor: pointer; }
+.photo input { display: none; }
 </style>
 </head>
 <body>
@@ -322,9 +326,16 @@ function restockCard() {
       el("button", { onclick: () => { buy[a.product] += 1; tap(); draw(); } }, "+"))))); total(); };
   draw();
   S.shopping = () => r.alerts.map((a) => ({ p: a.product, q: buy[a.product] || 0, price: a.price })).filter((x) => x.q > 0);
+  const bought = () => {
+    const list = S.shopping();
+    if (!list.length) { toast("Mets au moins une quantité."); return; }
+    const sum = list.reduce((t, x) => t + (x.price ? x.price * x.q : 0), 0);
+    expenseSheet("invest", { amount: sum ? Math.round(sum * 100) / 100 : "", motif: "Réassort : " + list.map((x) => `${x.q} ${x.p}`).join(", ") });
+  };
   return el("div", { class: "card orange" }, el("div", { class: "label" }, `🛒 Réassort · ${r.alerts.length} produit${r.alerts.length > 1 ? "s" : ""} à racheter`),
     el("div", { class: "muted small" }, "D'après le total box + livreurs et le seuil de chaque produit. Ajuste les quantités avec − / +."),
-    box, el("div", { class: "money" }, el("span", {}, "Coût estimé"), cost));
+    box, el("div", { class: "money" }, el("span", {}, "Coût estimé"), cost),
+    el("button", { class: "big go", onclick: bought }, "🛒 J'AI FAIT CE RÉASSORT"));
 }
 function viewBox() {
   const boxes = S.d.boxes.length ? S.d.boxes.map((b) => el("div", { class: "card" }, el("div", { class: "title" }, "📦 " + b.name),
@@ -349,24 +360,64 @@ function myMoney() {
     line("💶 Récupéré chez les livreurs", t.recupere, 1), line("💰 Donné par le dispatch", t.depot, 1),
     line("🧾 Tes charges", t.charge, -1), line("📦 Invest", t.invest, -1), line("💸 Remis au dispatch", t.perso, -1),
     m.control ? el("div", { class: "muted small", style: "margin-top:8px" }, `🧮 Dernier comptage (${m.control.when}) : ${eur(m.control.counted)}` + (Math.abs(m.control.gap) >= 0.01 ? ` — écart ${eur(m.control.gap)}` : " — juste ✅")) : null,
-    el("button", { class: "big orange-b", onclick: chargeSheet }, "🧾 J'AI PAYÉ UNE CHARGE"),
+    m.proposals && m.proposals.length ? el("div", { class: "banner" }, `⏳ En attente du dispatch : ` +
+      m.proposals.map((x) => `${x.label} ${eur(x.amount)}` + (x.motif ? ` (${x.motif})` : "")).join(" · ")) : null,
+    el("button", { class: "big orange-b", onclick: chargeSheet }, "🧾 NOTER UNE DÉPENSE / UNE REMISE"),
     m.history.length ? el("div", { style: "margin-top:10px" }, el("div", { class: "label" }, "Dernières opérations"), m.history.map((h) => el("div", { class: "kv" },
       el("span", {}, `${h.icon} ${h.when} · ${forMe(h.label)}`, h.sheet === "pending" ? el("span", { class: "pending" }, " ⏳") : null),
       el("b", {}, (h.amount < 0 ? "− " : "+ ") + eur(Math.abs(h.amount)))))) : null);
 }
-function chargeSheet() {
-  const amount = el("input", { type: "number", inputmode: "decimal", placeholder: "Combien ? (en €)" });
-  const motif = el("input", { placeholder: "C'était quoi ? (essence, colis…)", maxlength: "80" });
-  openSheet(el("div", { class: "title" }, "🧾 Une charge"), el("div", { class: "muted" }, "Payée avec l'argent récupéré. Le dispatch est prévenu."),
-    el("div", { style: "margin-top:12px" }, amount), el("div", { style: "margin-top:10px" }, motif),
-    el("button", { class: "big go", onclick: async () => {
-      if (S.busy) return; S.busy = true;
-      try { const r = await api("/api/ravi/action", { type: "charge", amount: amount.value, motif: motif.value }); vibrate(r.ok ? "success" : "error"); toast(r.message || ""); if (r.ok) { closeSheet(); load(); } }
-      catch (e) { toast("Erreur : " + e.message); } finally { S.busy = false; }
-    } }, "✅ ENREGISTRER"),
-    el("button", { class: "big grey", onclick: closeSheet }, "Annuler"));
-  setTimeout(() => amount.focus(), 250);
+// Dépense ou remise : le type, le montant, le motif, la photo du ticket → envoyé au dispatch, compté après ✅.
+const KINDS = [["charge", "🧾", "Une charge", "essence, colis…"], ["invest", "📦", "Achat de stock", "invest, réassort"],
+               ["perso", "💸", "J'ai remis au dispatch", "de l'argent donné"]];
+async function shrink(file) {             // photo réduite (1280 px, JPEG) : rapide à envoyer, lisible
+  try {
+    const img = await createImageBitmap(file);
+    const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.72);
+  } catch (e) {
+    return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); });
+  }
 }
+function expenseSheet(kind, preset) {
+  const p = preset || {};
+  let photo = null;
+  const tiles = el("div", { class: "tiles" });
+  const drawTiles = () => tiles.replaceChildren(...KINDS.map(([k, e, l]) => el("button", { class: "tile" + (kind === k ? " on" : ""),
+    onclick: () => { kind = k; tap(); drawTiles(); } }, el("span", { class: "e" }, e), l)));
+  drawTiles();
+  const amount = el("input", { type: "number", inputmode: "decimal", placeholder: "Combien ? (en €)", value: p.amount || "" });
+  const motif = el("input", { placeholder: "C'était quoi ? (essence, réassort…)", maxlength: "80", value: p.motif || "" });
+  const thumb = el("div", {});
+  const file = el("input", { type: "file", accept: "image/*", capture: "environment" });
+  file.addEventListener("change", async () => {
+    if (!file.files[0]) return;
+    toast("Photo en préparation…");
+    photo = await shrink(file.files[0]);
+    thumb.replaceChildren(el("img", { src: photo, alt: "ticket" }));
+  });
+  openSheet(el("div", { class: "title" }, "🧾 Une dépense ou une remise"),
+    el("div", { class: "muted" }, "Le dispatch la valide d'un toucher : elle compte dans ton argent (et dans RAVI) dès qu'il a validé."),
+    el("div", { class: "label", style: "margin-top:12px" }, "1. C'est quoi ?"), tiles,
+    el("div", { class: "label", style: "margin-top:14px" }, "2. Combien ?"), amount,
+    el("div", { style: "margin-top:10px" }, motif),
+    el("div", { class: "label", style: "margin-top:14px" }, "3. La photo du ticket (conseillé)"),
+    el("div", { class: "photo" }, thumb, el("label", {}, "📸 PRENDRE LA PHOTO", file)),
+    el("button", { class: "big go", onclick: async () => {
+      if (S.busy) return;
+      if (!(parseFloat(String(amount.value).replace(",", ".")) > 0)) { toast("Écris le montant."); return; }
+      S.busy = true; tap();
+      try {
+        const r = await api("/api/ravi/action", { type: "propose", kind, amount: amount.value, motif: motif.value, photo });
+        vibrate(r.ok ? "success" : "error"); toast(r.message || "");
+        if (r.ok) { closeSheet(); load(); }
+      } catch (e) { toast("Erreur : " + e.message); } finally { S.busy = false; }
+    } }, "📨 ENVOYER AU DISPATCH"),
+    el("button", { class: "big grey", onclick: closeSheet }, "Annuler"));
+}
+const chargeSheet = () => expenseSheet("charge");
 function viewCash() {
   const list = S.d.livreurs.filter((l) => l.cash).sort((a, b) => b.cash - a.cash);
   const total = list.reduce((t, l) => t + l.cash, 0);
@@ -389,7 +440,8 @@ function viewPlus() {
         el("li", {}, "💶 CASH : le cash que tu lui récupères."),
         el("li", {}, "↔️ DONNER À… : d'un livreur à un autre."),
         el("li", {}, "Regarde le récap, puis ✅ ENREGISTRER. Le livreur et le tableau sont mis à jour."),
-        el("li", {}, "Onglet 📦 Box : ce qu'il faut racheter, avec le coût estimé."),
+        el("li", {}, "Onglet 📦 Box : ce qu'il faut racheter, avec le coût estimé ; 🛒 J'AI FAIT CE RÉASSORT l'envoie au dispatch (photo du ticket)."),
+        el("li", {}, "💼 Argent → NOTER UNE DÉPENSE / UNE REMISE : charge, achat de stock ou argent remis, avec la photo. Le dispatch valide, puis c'est compté."),
         el("li", {}, "Onglet 💼 Argent : ton compte, lu dans l'onglet RAVI du Compta (⏳ : pas encore écrit).")))];
 }
 

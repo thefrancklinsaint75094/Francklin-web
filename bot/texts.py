@@ -2470,6 +2470,29 @@ def ravi_move_for_ravi(kind: str, amount: float, motif: str | None, balance: flo
             + (f" — {esc(motif)}" if motif else "") + f"\nTu dois avoir sur toi : <b>{eur(balance)}</b>")
 
 
+RAVI_PROPOSE_LABEL = {"charge": "🧾 une charge", "invest": "📦 un achat de stock (invest)", "perso": "💸 de l'argent remis"}
+RAVI_PROPOSED = "📨 Envoyé au dispatch : c'est compté dès qu'il valide (⏳ en attendant)."
+
+
+def d_ravi_proposal(name: str, kind: str, amount: float, motif: str | None, photo: bool) -> str:
+    what = RAVI_PROPOSE_LABEL.get(kind, kind)
+    return (f"💼 <b>{esc(name)}</b> a noté {what} : <b>{eur(amount)}</b>" + (f" — {esc(motif)}" if motif else "")
+            + ("\n📸 Ticket ci-dessus." if photo else "\n(sans photo)")
+            + "\nÀ valider : rien n'est compté dans son solde ni écrit dans RAVI avant ✅.")
+
+
+def ravi_decided(ok: bool, kind: str, amount: float, motif: str | None, balance: float | None) -> str:
+    what = RAVI_PROPOSE_LABEL.get(kind, kind)
+    if not ok:
+        return f"❌ Le dispatch a refusé {what} de {eur(amount)}" + (f" — {esc(motif)}" if motif else "") + "."
+    return (f"✅ Le dispatch a validé {what} de {eur(amount)}" + (f" — {esc(motif)}" if motif else "")
+            + (f"\nTu dois avoir sur toi : <b>{eur(balance)}</b>" if balance is not None else ""))
+
+
+def d_ravi_decided(ok: bool, by: str) -> str:
+    return f"\n\n{'✅ Validé' if ok else '❌ Refusé'} par {esc(by)}."
+
+
 def d_ravi_charge(name: str, amount: float, motif: str | None, balance: float) -> str:
     return (f"💼 {esc(name)} a noté une charge : {eur(amount)}" + (f" — {esc(motif)}" if motif else "")
             + f"\nIl doit avoir sur lui : {eur(balance)}")
