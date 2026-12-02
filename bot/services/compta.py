@@ -5,9 +5,11 @@
 - Coût des produits vendus : quantités vendues × prix d'achat unitaire (COMPTA, onglet STOCK, ligne 3 : action
   `compta_prices` du script). Un produit sans prix d'achat n'est pas compté, et il est signalé.
 - Dépenses : charges et paye des livreurs, charges du ravitailleur, invest (achats de stock), et ce qu'il t'a remis.
-- Bénéfice = CA − coût des produits vendus − charges − paye. Trésorerie = CA − charges − paye − invest (l'argent
-  réellement gagné ou dépensé cette semaine : l'invest est le stock acheté, déjà compté par le coût des produits
-  quand ils sont vendus, d'où deux chiffres).
+  Lues dans les tableaux quand le script répond (onglets du jour lignes 46 à 57, COMPTA RAVI), lignes tapées à la
+  main comprises, comme le tableau Compta ; sinon d'après ce que le bot a noté.
+- Bénéfice net = CA − coût des produits vendus − charges et paye des livreurs − charges du ravitailleur (toutes les
+  charges ; l'invest n'est pas déduit : c'est du stock, compté par le coût des produits quand ils sont vendus).
+  Reste en caisse = CA − charges − paye − invest (l'argent réellement gagné ou dépensé cette semaine).
 - Où est l'argent : cash chez les livreurs, chez le ravitailleur, virements reçus, remis au dispatch.
 
 Tout est lu dans la base, sauf les prix d'achat, le cash des livreurs et le compte du ravitailleur (tableaux) :
@@ -123,39 +125,60 @@ async def week(now: datetime | None = None) -> dict:
                 continue
             goods += p * q
 
-    spent = {"charges_livreurs": 0.0, "paye": 0.0, "charges_ravi": 0.0, "invest": 0.0, "remis": 0.0}
+    # Dépenses : lues dans les tableaux quand le script répond (les lignes tapées à la main y sont), sinon le bot.
+    spent = {"charges_livreurs": 0.0, "paye": 0.0, "livreurs_tableau": 0.0, "charges_ravi": 0.0, "invest": 0.0,
+             "remis": 0.0}
     for e in expenses:
         spent["paye" if e["kind"] == "paye" else "charges_livreurs"] += float(e["amount"])
-    for m in moves:
-        key = {"charge": "charges_ravi", "invest": "invest", "perso": "remis"}.get(m["kind"])
-        if key:
-            spent[key] += float(m["amount"])
-    spent = {k: _money(v) for k, v in spent.items()}
-    costs = spent["charges_livreurs"] + spent["paye"] + spent["charges_ravi"]
-
-    # Où est l'argent (tableaux : chaque lecture peut échouer sans gâcher le reste).
     money: dict[str, float | None] = {"livreurs": None, "ravitailleur": None, "virements": _money(pay["virement"]),
-                                     "remis": spent["remis"]}
+                                     "remis": 0.0}
+    ca_sheet = None
     try:
         data = await cash.livreurs_now()
         if data.get("ok"):
-            money["livreurs"] = _money(sum(max(0.0, float(r.get("cash") or 0)) for r in data["livreurs"].values()))
+            rows = data["livreurs"].values()
+            money["livreurs"] = _money(sum(max(0.0, float(r.get("cash") or 0)) for r in rows))
+            # Charges + paye des onglets du jour (lignes 46 à 57) : ce qui manque au bot a été tapé à la main.
+            extra = sum(float(r.get("depenses") or 0) for r in rows) - spent["charges_livreurs"] - spent["paye"]
+            if extra >= 0.5:
+                spent["livreurs_tableau"] = extra
+            ca_sheet = sum(float(r.get("especes") or 0) + float(r.get("virement") or 0) for r in rows)
     except Exception:  # noqa: BLE001
         log.exception("Compta : cash des livreurs illisible")
+    ravi_source = "bot"
     try:
-        money["ravitailleur"] = await ravi.total_balance()
+        acc = await ravi.accounts(now)
+        every = acc.get("all") or {}
+        ravi_source = acc.get("source", "bot")
+        spent["charges_ravi"] = float(every.get("charge") or 0)
+        spent["invest"] = float(every.get("invest") or 0)
+        spent["remis"] = float(every.get("perso") or 0)
+        if acc["ravis"] or any(every.values()):
+            money["ravitailleur"] = every.get("balance")
     except Exception:  # noqa: BLE001
         log.exception("Compta : compte du ravitailleur illisible")
+        for m in moves:                                   # repli : ce que le bot a noté
+            key = {"charge": "charges_ravi", "invest": "invest", "perso": "remis"}.get(m["kind"])
+            if key:
+                spent[key] += float(m["amount"])
+    spent = {k: _money(v) for k, v in spent.items()}
+    money["remis"] = spent["remis"]
+    livreurs_cost = spent["charges_livreurs"] + spent["paye"] + spent["livreurs_tableau"]
+    costs = livreurs_cost + spent["charges_ravi"]
+    # Ventes tapées à la main dans le tableau Dispatch (pas dans le bot) : comptées dans le CA, pas dans le détail.
+    ca_extra = _money(ca_sheet - ca) if ca_sheet is not None and ca_sheet - ca >= 0.5 else 0.0
+    ca_all = _money(ca + ca_extra)
 
     return {
-        "ok": True, "since": ravi.when(since),
-        "ca": {"total": ca, "especes": _money(pay["especes"]), "virement": _money(pay["virement"]),
+        "ok": True, "since": ravi.when(since), "sources": {"ravi": ravi_source, "livreurs": ca_sheet is not None},
+        "ca": {"total": ca_all, "bot": ca, "tableau": ca_extra,
+               "especes": _money(pay["especes"]), "virement": _money(pay["virement"]),
                "courses": len(courses), "sales": len(sales),
                "nights": [{"label": night_label(d), "day": d.isoformat(), "total": _money(v)} for d, v in sorted(nights.items())],
                "by_livreur": shares(by_livreur), "by_franchise": shares(by_franchise), "by_product": shares(by_product)},
         "goods": _money(goods) if unit is not None else None, "unpriced": sorted(unpriced),
-        "spent": spent,
-        "profit": _money(ca - goods - costs) if unit is not None else None,
-        "cashflow": _money(ca - costs - spent["invest"]),
+        "spent": {**spent, "livreurs": _money(livreurs_cost), "total": _money(costs)},
+        "profit": _money(ca_all - goods - costs) if unit is not None else None,
+        "cashflow": _money(ca_all - costs - spent["invest"]),
         "money": money,
     }

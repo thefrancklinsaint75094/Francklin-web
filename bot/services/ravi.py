@@ -98,7 +98,11 @@ async def accounts(now: datetime | None = None) -> dict:
     data = await _sheet_data()
     if data is not None:
         return await _accounts_sheet(data, now)
-    return {**await _accounts_bot(now), "source": "bot"}
+    out = await _accounts_bot(now)
+    every = {"start": sum(a["start"]["amount"] for a in out["ravis"]),
+             **{k: sum(a["totals"][k] for a in out["ravis"]) for k in ("recupere", *KINDS)}}
+    every["recupere"] += out["unassigned"]["total"]
+    return {**out, "source": "bot", "all": _all(every)}
 
 
 async def _sheet_data() -> dict | None:
@@ -152,6 +156,7 @@ def _date_at(monday: date, text: str, fallback: datetime) -> datetime:
 
 
 _TYPES = {_key(v[3]): k for k, v in KINDS.items()}   # « depot » → depot, « charge » → charge…
+_TYPES.update({"dépôt": "depot", "dépot": "depot", "charges": "charge", "invest.": "invest"})
 
 
 async def _accounts_sheet(data: dict, now: datetime) -> dict:
@@ -164,21 +169,31 @@ async def _accounts_sheet(data: dict, now: datetime) -> dict:
     week_start = await _week_start(now)
     monday = _monday(now)
 
+    # Colonne Ravitailleur vide (ligne tapée à la main) : le seul ravitailleur connu, ou sinon le seul nommé
+    # dans les tableaux cette semaine ; jamais ignorée pour autant (comptée dans « all » de toute façon).
+    named = {canonical(r.get("ravitailleur"), known) for r in data.get("recupere") or []}
+    named |= {canonical(r.get("ravitailleur"), known) for r in data.get("moves") or []}
+    named.discard(None)
+
     def target(name: str | None) -> str | None:
         found = canonical(name, known)
-        if found or name:
+        if found or str(name or "").strip():
             return found
-        return known[0] if len(known) == 1 else None    # colonne vide : le seul ravitailleur
+        if len(known) == 1:
+            return known[0]
+        return next(iter(named)) if len(named) == 1 else None
 
     acc = {n: {"start": 0.0, "start_rows": 0, "totals": {"recupere": 0.0, **{k: 0.0 for k in KINDS}},
                "history": []} for n in known}
     lost, in_sheet = [], set()
+    every = {"start": 0.0, "recupere": 0.0, **{k: 0.0 for k in KINDS}}   # tous ravitailleurs (Compta)
     for r in data.get("recupere") or []:
         note = _NOTE_RESTOCK.match(str(r.get("note") or ""))
         if note:
             in_sheet.add(int(note[1]))
         at = _row_at(monday, str(r.get("jour") or ""), str(r.get("heure") or ""))
         amount = round(float(r.get("cash") or 0), 2)
+        every["recupere"] += amount
         name = target(r.get("ravitailleur"))
         if name is None:
             lost.append({"id": int(note[1]) if note else None, "when": when(at), "livreur": r.get("livreur") or "?",
@@ -195,11 +210,17 @@ async def _accounts_sheet(data: dict, now: datetime) -> dict:
         if move_id in leaving:                         # annulé dans le bot, ligne pas encore effacée
             continue
         kind = _TYPES.get(_key(row.get("type")))
-        name = target(row.get("ravitailleur"))
-        if kind is None or name is None:
+        if kind is None:
             continue
         amount = round(float(row.get("montant") or 0), 2)
         motif = str(row.get("motif") or "")
+        if motif.lower().startswith("report"):
+            every["start"] += KINDS[kind][2] * amount
+        else:
+            every[kind] += amount
+        name = target(row.get("ravitailleur"))
+        if name is None:
+            continue
         at = _date_at(monday, str(row.get("date") or ""), week_start)
         a = acc[name]
         if motif.lower().startswith("report"):          # solde de la semaine d'avant, écrit au reset
@@ -231,8 +252,13 @@ async def _accounts_sheet(data: dict, now: datetime) -> dict:
         acc[name]["history"].append({"at": r["created_at"], "when": when(r["created_at"]), "kind": "recupere",
                                      "icon": "💶", "label": f"Récupéré chez {who(r)}", "amount": amount,
                                      "sheet": "pending"})
+    for r in pending_restocks:
+        every["recupere"] += float(r["cash"])
     for m in moves:
-        if m["sheet_state"] != "pending" or m["kind"] not in KINDS or m["ravitailleur"] not in acc:
+        if m["sheet_state"] != "pending" or m["kind"] not in KINDS:
+            continue
+        every[m["kind"]] += float(m["amount"])
+        if m["ravitailleur"] not in acc:
             continue
         icon, label, sign, _ = KINDS[m["kind"]]
         a = acc[m["ravitailleur"]]
@@ -257,8 +283,15 @@ async def _accounts_sheet(data: dict, now: datetime) -> dict:
             "pending_sheet": sum(1 for m in moves if m["ravitailleur"] == name and m["sheet_state"] == "pending"),
             "history": a["history"][:80],
         })
-    return {"ravis": out, "week_start": when(week_start), "source": "tableau",
+    return {"ravis": out, "week_start": when(week_start), "source": "tableau", "all": _all(every),
             "unassigned": {"total": round(sum(u["amount"] for u in lost), 2), "items": lost}}
+
+
+def _all(t: dict) -> dict:
+    """Totaux tous ravitailleurs confondus + ce qui reste chez eux (calcul de l'onglet RAVI)."""
+    out = {k: round(v, 2) for k, v in t.items()}
+    out["balance"] = round(t["start"] + t["recupere"] + t["depot"] - t["charge"] - t["invest"] - t["perso"], 2)
+    return out
 
 
 def _control(moves: list[dict], name: str) -> dict | None:
@@ -347,7 +380,8 @@ async def account(name: str) -> dict | None:
 async def total_balance() -> float | None:
     """Total de ce qui reste chez les ravitailleurs (None si aucun)."""
     data = await accounts()
-    return round(sum(a["balance"] for a in data["ravis"]), 2) if data["ravis"] else None
+    every = data.get("all") or {}
+    return every["balance"] if data["ravis"] or any(every.values()) else None
 
 
 # ---------------------------------------------------------------- actions
