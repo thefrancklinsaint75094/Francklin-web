@@ -47,16 +47,26 @@ def shares(values: dict[str, float], top: int = TOP) -> list[dict]:
     return out
 
 
+PRICES_SECONDS = 600       # prix d'achat gardés 10 min (ils changent rarement ; le tableau est lent)
+_prices: tuple[float, dict[str, float]] | None = None
+
+
 async def prices() -> dict[str, float] | None:
     """Prix d'achat unitaire de chaque produit (tableau Compta, onglet STOCK), ou None si illisible."""
+    import time
+
     from bot.services import sheets
 
+    global _prices
     if not sheets.enabled():
         return None
+    if _prices and _prices[0] > time.monotonic():
+        return _prices[1]
     data = await sheets.fetch_action("compta_prices")
     if not data or not data.get("ok") or not isinstance(data.get("prices"), dict):
         return None
-    return {_key(p): float(v) for p, v in data["prices"].items() if v}
+    _prices = (time.monotonic() + PRICES_SECONDS, {_key(p): float(v) for p, v in data["prices"].items() if v})
+    return _prices[1]
 
 
 async def week(now: datetime | None = None) -> dict:

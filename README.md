@@ -678,17 +678,25 @@ reste utilisable.
 ### 📱 L'appli des ravitailleurs « Ravitaillement »
 
 Le bouton **« Ravitaillement »** à gauche du champ de message (ou `/app`). Même esprit que l'appli des livreurs :
-gros boutons, compteurs − / +, rien à taper sauf un montant. Quatre onglets : 🛵 Livreurs · 📦 Les box ·
-💶 Le cash · ☰ Plus.
+gros boutons, compteurs − / +, rien à taper sauf un montant. Quatre onglets : 🧭 Tournée · 📦 Box ·
+💼 Argent · ☰ Plus.
 
-- **🛵 Livreurs** (en service d'abord) : ce que chacun a sur lui, le cash à récupérer, et quatre boutons :
+- **🧭 Tournée** : les livreurs **à voir en premier** en haut (en service, avec la raison : « 💶 420 € à
+  récupérer » à partir de 300 €, « 📦 presque à court » à 3 articles ou moins, « plus rien sur lui »), puis les
+  autres en service, puis ceux qui ne le sont pas. Pour chacun : ce qu'il a sur lui, le cash à récupérer, sa
+  position et **🗺 Y ALLER** (itinéraire Google Maps), et quatre boutons :
   **📦 CHARGER** (le box, puis + par produit — le stock du box est indiqué — et le cash récupéré au passage),
   **↩️ REPRENDRE** (ce qu'il a, vers quel box), **💶 CASH** (prérempli avec ce qu'il doit), **↔️ DONNER À…**
   (vers un autre livreur, produit par produit ou tout son stock).
 - Chaque fois : **VOIR LE RÉCAP** puis **✅ ENREGISTRER** — exactement comme `/ravi` et `/swipe` (livreur et
   dispatch prévenus, tableau Rechargement rempli, colonne Ravitailleur = son nom).
-- **📦 Les box**, **💶 Le cash** (total, par livreur, ce qui reste chez le ravitailleur), **☰ Plus** (goûts chez
-  les livreurs, mode d'emploi).
+- **📦 Box** : d'abord le **🛒 réassort** — les produits sous leur seuil (total box + livreurs, ORGA ⑤), une
+  quantité à racheter proposée (de quoi revenir à deux fois le seuil, réglable avec − / +) et le **coût estimé**
+  avec les prix d'achat du tableau Compta (onglet STOCK) — puis le stock de chaque box.
+- **💼 Argent** : **son compte lu dans l'onglet RAVI du Compta** (ce qu'il doit avoir sur lui, départ, récupéré,
+  donné par le dispatch, charges, invest, remis ; ⏳ = noté dans le bot, pas encore écrit dans RAVI), ses
+  dernières opérations, puis le cash à récupérer chez chaque livreur. **☰ Plus** : goûts chez les livreurs, mode
+  d'emploi.
 
 ### Le menu du livreur (gros boutons, rien à taper)
 

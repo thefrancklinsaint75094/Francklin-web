@@ -268,3 +268,21 @@ async def test_check_marks_each_line(monkeypatch):
     assert [(x["state"], x["why"]) for x in out["lines"]] == [
         ("livreur", []), ("ok", []), ("blank", []), ("bad", ["« KT » n'est pas dans le catalogue des produits"]), ("ok", [])]
     assert (out["count"], out["total"]) == (2, 100.0)
+
+
+def test_ravi_app_round_and_restock():
+    """Appli du ravitailleur : tournée (beaucoup de cash, presque plus de stock) et réassort (sous le seuil,
+    quantité proposée pour revenir à deux fois le seuil, coût avec les prix d'achat)."""
+    from bot import web_ravi
+
+    score, why = web_ravi._priority({"cash": 420.0, "on_duty": True, "units": 1})
+    assert why == ["💶 420 € à récupérer", "📦 presque à court (1)"] and score > 5
+    assert web_ravi._priority({"cash": 50.0, "on_duty": True, "units": 9})[1] == []
+    assert web_ravi._priority({"cash": 0.0, "on_duty": True, "units": 0})[1] == ["📦 plus rien sur lui"]
+    totals = [{"produit": "US", "box": 4, "livreurs": 0, "total": 4, "seuil": 6, "statut": ""},
+              {"produit": "DIV", "box": 0, "livreurs": 0, "total": 0, "seuil": 5, "statut": ""},
+              {"produit": "MSX", "box": 9, "livreurs": 3, "total": 12, "seuil": 5, "statut": ""}]
+    out = web_ravi.restock(totals, {"us": 15.0})
+    assert [(a["product"], a["buy"], a["empty"]) for a in out["alerts"]] == [("DIV", 10, True), ("US", 8, False)]
+    assert out["cost"] == 8 * 15.0
+    assert web_ravi.restock(totals, None)["cost"] is None
