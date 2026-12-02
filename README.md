@@ -500,6 +500,17 @@ vraie appli dans Telegram, avec **4 onglets toujours visibles en bas** (un seul 
   aussi sa fiche.
 - **💶 Argent** : **Caisse** (cash de chaque livreur), **Ravitailleur** (dispatch) et **Bilan de la nuit** au même
   endroit.
+- **📊 Compta** (dispatch) : la **semaine depuis le dernier reset**. En haut : chiffre d'affaires, bénéfice,
+  trésorerie.
+  - **💰 Chiffre d'affaires** : courses livrées + ventes des récaps, espèces / CB (barre partagée), une barre par
+    nuit.
+  - **🥧 Répartition** (camembert) : par produit, par livreur ou par franchisé ; une part touchée s'affiche au centre.
+  - **📈 Bénéfice** = CA − coût des produits vendus (quantités × **prix d'achat unitaire** du tableau Compta, onglet
+    STOCK, ligne 3 : action `compta_prices` du script) − charges et paye des livreurs − charges du ravitailleur. Un
+    produit sans prix d'achat est signalé. **Trésorerie** = CA − charges − paye − invest (l'argent réellement gagné
+    ou dépensé : l'invest est le stock acheté, compté dans le bénéfice seulement quand il est vendu).
+  - **🧾 Dépenses et invest** (camembert) ; ce que le ravitailleur t'a remis à part (ce n'est pas une dépense).
+  - **📍 Où est l'argent** : chez les livreurs, chez le ravitailleur (RAVI), virements reçus, remis au dispatch.
 - **☰ Plus** : **📦 Stock** (box et livreurs), **🍾 Produits**, **🕘 Historique** (🔔 Activité : tous les avis ; ⚡
   Corriger une saisie, ci-dessous), **👥 Équipe**, **⚙️ Réglages et commandes**. Un sous-écran a un bouton « ‹ Plus »
   (et le bouton retour de Telegram).

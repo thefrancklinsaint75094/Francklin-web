@@ -896,3 +896,10 @@ simple qui respecte le mur de confidentialité (§12).
      au moment d'attribuer, classement complet avec le stock du tableau (8 s au plus, sinon l'ordre des distances).
      Rouge : course à attribuer depuis 10 min et plus, livreur en retard sur son heure d'arrivée. Recherche dans
      toutes les courses de la nuit. Rafraîchissement toutes les 6 s au lieu de 10, suspendu pendant la frappe.
+
+193. **Appli Dispatch : onglet 📊 Compta** (l'exploitant : CA, camembert, bénéfice, coût des investissements).
+     Choix de l'exploitant : CA, bénéfice, dépenses et invest, où est l'argent ; la semaine depuis le reset ; les
+     prix d'achat sont dans le tableau Compta (onglet STOCK, ligne 3) — lus par le script (`compta_prices`), jamais
+     recopiés dans le catalogue. Deux résultats : le bénéfice (marge sur ce qui est vendu) et la trésorerie (invest
+     compris), pour ne pas compter deux fois le stock acheté. Camemberts : 7 parts au plus + « Autres », palette
+     validée (daltonisme, clair / sombre), légende avec chaque montant et pourcentage.

@@ -64,6 +64,9 @@
  * retrouvé par sa note dans les 7 onglets : la ligne est effacée, puis réécrite avec les nouvelles valeurs
  * (op « replace ») ou laissée vide (op « remove »).
  *
+ * Prix d'achat (« action: compta_prices », onglet 📊 Compta de l'appli) : COMPTA, onglet STOCK, ligne 3 « Prix
+ * d'achat unitaire » sous les produits de la ligne 2 → { produit : prix } (pour le coût des produits vendus).
+ *
  * Clôture de la semaine (« action: cloture », commande /cloture du bot) :
  * 1. copie des 3 fichiers dans le dossier Drive « Archives bot » (si la copie échoue, rien n'est effacé) ;
  * 2. stock actuel des box (ORGA ④) → nouveau stock initial (COMPTA, onglet STOCK) ;
@@ -122,6 +125,7 @@ const C_STOCK_SHEET = 'STOCK';   // COMPTA : en-têtes produits ligne 2 (B à P)
 const C_STOCK_HEADER_ROW = 2;
 const C_STOCK_FIRST_ROW = 4;
 const C_STOCK_ROWS = 3;
+const C_STOCK_PRICE_ROW = 3;     // COMPTA, STOCK : « Prix d'achat unitaire », colonnes B à P
 const C_MOVES = 'MOUVEMENTS!A3:P22';
 const C_RAVI = 'RAVI!A5:E15';
 const C_RAVI_SHEET = 'RAVI';     // mouvements du ravitailleur : lignes 5 à 14, A Date, B Type, C Montant, D Motif, E Ravitailleur
@@ -146,6 +150,7 @@ function doPost(e) {
     if (data.action === 'ravi_move') return json_(raviMove_(data));
     if (data.action === 'ravi_sheet') return json_(raviSheet_());
     if (data.action === 'edit_row') return json_(editRow_(data));
+    if (data.action === 'compta_prices') return json_(comptaPrices_());
     const rows = data.rows || [];
     const courses = rows.filter(function (r) { return r.type !== 'recharge' && r.type !== 'depense'; });
     const recharges = rows.filter(function (r) { return r.type === 'recharge'; });
@@ -483,6 +488,21 @@ function editRow_(data) {
     writeDepense_(ss, names_(ss, NAMES_RANGE), r);
   }
   return { ok: true, removed: removed, written: true };
+}
+
+// Prix d'achat unitaire de chaque produit (COMPTA, STOCK, ligne 3 sous les noms de la ligne 2).
+function comptaPrices_() {
+  if (!COMPTA_SPREADSHEET_ID) return { ok: false, error: 'COMPTA_SPREADSHEET_ID vide dans le script' };
+  const sheet = SpreadsheetApp.openById(COMPTA_SPREADSHEET_ID).getSheetByName(C_STOCK_SHEET);
+  if (!sheet) return { ok: false, error: 'onglet « ' + C_STOCK_SHEET + ' » introuvable dans le COMPTA' };
+  const header = sheet.getRange(C_STOCK_HEADER_ROW, 2, 1, STOCK_COLS - 1).getDisplayValues()[0];
+  const prices = sheet.getRange(C_STOCK_PRICE_ROW, 2, 1, STOCK_COLS - 1).getValues()[0];
+  const out = {};
+  header.forEach(function (p, j) {
+    const n = num_(prices[j]);
+    if (String(p).trim() && n > 0) out[String(p).trim()] = n;
+  });
+  return { ok: true, prices: out };
 }
 
 // À exécuter une fois depuis l'éditeur (▶) pour autoriser l'accès à Google Drive (archives).
