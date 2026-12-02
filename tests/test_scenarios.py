@@ -4873,9 +4873,59 @@ async def test_app_compta_week(h, monkeypatch):
     assert {x["name"]: x["value"] for x in ca["by_franchise"]} == {f1["display_name"]: 150, compta.SALES_LABEL: 100}
     assert {x["name"] for x in ca["by_product"]} == {"US", "DIV"} or {x["name"] for x in ca["by_product"]} == {"US"}
     assert data["goods"] == 10 * (2 + 1 + 3) and data["unpriced"] == ["DIV"]
-    assert data["spent"] == {"charges_livreurs": 20, "paye": 50, "charges_ravi": 15, "invest": 200, "remis": 300}
+    assert data["spent"] == {"charges_livreurs": 20, "paye": 50, "livreurs_tableau": 0, "charges_ravi": 15,
+                             "invest": 200, "remis": 300, "livreurs": 70, "total": 85}
     assert data["profit"] == 250 - 60 - 20 - 50 - 15
     assert data["cashflow"] == 250 - 20 - 50 - 15 - 200
     assert data["money"]["virements"] == 90 and data["money"]["remis"] == 300
     assert (await web.section("compta", f1))["ok"] is False                     # dispatch seulement
     assert compta.shares({str(i): 10 - i for i in range(10)}, top=3)[-1] == {"name": "Autres", "value": 28}
+
+
+async def test_app_compta_reads_the_sheets(h, monkeypatch):
+    """L'exploitant : « sur mon tableau Compta il reste 200 € de bénéfice car ça déduit aussi les charges du
+    ravitailleur ; sur la mini-application on ne peut pas les voir ». Les charges, la paye et les ventes tapées à la
+    main dans les tableaux comptent, et les lignes de RAVI sans nom de ravitailleur aussi (plus ignorées)."""
+    from bot.services import compta, ravi, sheets
+
+    monkeypatch.setenv("GOOGLE_SHEETS_WEBHOOK_URL", "https://script.google.com/macros/s/x/exec")
+    monkeypatch.setenv("GOOGLE_SHEETS_SECRET", "s")
+    await db.create_product("US", "us", [])
+    f1, _, (l1, _l2) = await setup_network(h)
+    admin = await db.get_user_by_tg(DISPATCH)
+    r1 = await register(h, R1, "ravitailleur", "Sam")
+    await db._t("courses").insert({"franchise_id": f1["id"], "livreur_id": l1["id"], "status": "delivered",
+                                   "address": "1 rue X 75001 Paris", "postal_code": "75001", "district": "Paris 1er",
+                                   "lat": 48.86, "lon": 2.34, "products": "2 US", "price": 100, "payment": "especes",
+                                   "delivered_at": now_utc().isoformat(), "raw_message": "x"}).execute()
+    await db.create_expense({"livreur_id": l1["id"], "by_user_id": admin["id"], "kind": "paye", "amount": 50})
+
+    async def fake_action(action, client=None, payload=None, **kw):
+        if action == "compta_prices":
+            return {"ok": True, "prices": {"US": 10}}
+        if action == "cash_livreurs":       # tableau : 30 € de vente et 40 € de charges tapés à la main en plus
+            return {"ok": True, "livreurs": {l1["display_name"]: {"especes": 130, "virement": 0, "depenses": 90,
+                                                                  "recupere": 0, "cash": 40}}}
+        if action == "ravi_sheet":          # une ligne au nom du ravitailleur, les autres sans nom
+            return {"ok": True, "recupere": [{"jour": "Lundi", "livreur": l1["display_name"], "cash": 530,
+                                              "heure": "", "ravitailleur": "", "note": ""}],
+                    "moves": [{"date": "30/11 (bot)", "type": "Charge", "montant": 100, "motif": "",
+                               "ravitailleur": r1["display_name"], "note": ""},
+                              {"date": "", "type": "Charge", "montant": 100, "motif": "", "ravitailleur": "", "note": ""},
+                              {"date": "", "type": "Invest", "montant": 280, "motif": "", "ravitailleur": "", "note": ""},
+                              {"date": "", "type": "Charge", "montant": 10, "motif": "", "ravitailleur": "", "note": ""}]}
+        return {"ok": False, "error": "inconnu"}
+
+    monkeypatch.setattr(sheets, "fetch_action", fake_action)
+    data = await compta.week()
+    assert (data["ca"]["total"], data["ca"]["bot"], data["ca"]["tableau"]) == (130, 100, 30)
+    sp = data["spent"]
+    assert (sp["paye"], sp["livreurs_tableau"], sp["livreurs"]) == (50, 40, 90)
+    assert (sp["charges_ravi"], sp["invest"], sp["total"]) == (210, 280, 300)
+    assert data["goods"] == 20
+    assert data["profit"] == 130 - 20 - 90 - 210                     # toutes les charges, pas l'invest
+    assert data["cashflow"] == 130 - 90 - 210 - 280
+    assert data["money"]["ravitailleur"] == 530 - 210 - 280           # « RESTE CHEZ LE RAVITAILLEUR » du tableau
+    assert data["sources"] == {"ravi": "tableau", "livreurs": True}
+    sam = await ravi.account(r1["display_name"])                      # les lignes sans nom vont au seul nommé
+    assert (sam["totals"]["charge"], sam["totals"]["invest"], sam["totals"]["recupere"]) == (210, 280, 530)

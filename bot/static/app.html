@@ -1014,17 +1014,40 @@ function viewCompta() {
     el("b", {}, v === null ? "—" : eur(v)), el("span", {}, label), note ? el("span", { style: "display:block" }, note) : null);
   const wrap = el("div", {},
     el("div", { class: "h2", style: "margin-top:4px" }, `Semaine depuis ${c.since}`, refreshBtn("compta")),
-    el("div", { class: "kpis" }, kpi("Chiffre d'affaires", ca.total), kpi("Bénéfice", c.profit), kpi("Trésorerie", c.cashflow)));
+    el("div", { class: "kpis" }, kpi("Chiffre d'affaires", ca.total), kpi("Bénéfice net", c.profit, "après toutes les charges"),
+      kpi("Dépenses", sp.total, "charges + paye")));
   const list = el("div", { class: "list", style: "margin-top:10px" });
+  // Bénéfice : le calcul ligne par ligne, comme le tableau Compta.
+  const line = (label, v, note) => el("div", { class: "kv small" }, el("span", {}, label, note ? el("div", { class: "muted small" }, note) : null),
+    el("b", { class: "minus" }, "− " + eur(v)));
+  list.append(el("div", { class: "card calc" }, el("b", {}, "📈 Bénéfice net : le calcul"),
+    el("div", { class: "kv small" }, el("span", {}, "Chiffre d'affaires", ca.tableau ? el("div", { class: "muted small" }, `dont ${eur(ca.tableau)} tapés à la main dans le tableau`) : null), el("b", {}, eur(ca.total))),
+    c.goods === null ? el("div", { class: "kv small" }, el("span", {}, "Prix d'achat des produits vendus"), el("b", { class: "minus" }, "illisible"))
+      : line("Prix d'achat des produits vendus", c.goods, "tableau Compta, onglet STOCK, ligne 3"),
+    line("Charges des livreurs", sp.charges_livreurs, "essence, frais…"),
+    line("Paye des livreurs", sp.paye),
+    sp.livreurs_tableau ? line("Charges / paye tapées dans le tableau", sp.livreurs_tableau, "lignes 46 à 57 des onglets du jour") : null,
+    line("Charges du ravitailleur", sp.charges_ravi, "tableau Compta, onglet RAVI"),
+    el("div", { class: "kv" }, el("b", {}, "= Bénéfice net"), el("b", { style: c.profit < 0 ? "color:var(--red)" : "color:var(--green)" }, c.profit === null ? "—" : eur(c.profit))),
+    el("div", { class: "muted small", style: "margin-top:6px" }, "✅ Toutes les charges sont déduites (livreurs, paye, ravitailleur) et le prix d'achat de ce qui a été vendu."),
+    sp.invest ? el("div", { class: "muted small", style: "margin-top:4px" }, `📦 L'invest (${eur(sp.invest)}, achat de stock) n'est pas déduit : ce stock compte dans le bénéfice quand il est vendu, par son prix d'achat. Comme dans le tableau Compta.`) : null,
+    c.goods === null ? el("div", { class: "badge warn", style: "margin-top:6px" }, "⚠️ Prix d'achat illisibles (tableau Compta, onglet STOCK, ligne 3)") : null,
+    c.unpriced.length ? el("div", { class: "badge warn", style: "margin-top:6px" }, `⚠️ Sans prix d'achat (ligne 3 de STOCK vide, bénéfice trop haut) : ${c.unpriced.join(", ")}`) : null,
+    !c.sources.livreurs ? el("div", { class: "badge warn", style: "margin-top:6px" }, "⚠️ Tableau Dispatch injoignable : seules les charges notées par le bot sont comptées") : null,
+    c.sources.ravi !== "tableau" ? el("div", { class: "badge warn", style: "margin-top:6px" }, "⚠️ Onglet RAVI injoignable : seules les charges notées par le bot sont comptées") : null,
+    el("div", { class: "kv small", style: "margin-top:8px;border-top:1px solid var(--line);padding-top:8px" },
+      el("span", {}, "Reste en caisse", el("div", { class: "muted small" }, "CA − charges − paye − invest : l'argent gagné cette semaine, achats de stock payés")),
+      el("b", { style: "white-space:nowrap;margin-left:8px" }, eur(c.cashflow)))));
   // CA
   list.append(el("div", { class: "card" },
     el("div", { class: "row" }, el("b", { class: "grow" }, "💰 Chiffre d'affaires"), el("span", { class: "muted small" },
       `${plural(ca.courses, "course")} · ${plural(ca.sales, "vente")} en récap`)),
-    ca.total ? el("div", { class: "split" },
+    ca.bot ? el("div", { class: "split" },
       ca.especes ? el("div", { style: `flex:${ca.especes};background:var(--s3)` }) : null,
       ca.virement ? el("div", { style: `flex:${ca.virement};background:var(--s1)` }) : null) : null,
-    el("div", { class: "row small" }, el("span", { class: "grow" }, el("i", { style: "display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--s3);margin-right:6px" }), `Espèces ${eur(ca.especes)} · ${pct(ca.especes, ca.total)}`),
+    el("div", { class: "row small" }, el("span", { class: "grow" }, el("i", { style: "display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--s3);margin-right:6px" }), `Espèces ${eur(ca.especes)} · ${pct(ca.especes, ca.bot)}`),
       el("span", {}, el("i", { style: "display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--s1);margin-right:6px" }), `CB / virement ${eur(ca.virement)}`)),
+    ca.tableau ? el("div", { class: "muted small", style: "margin-top:4px" }, `+ ${eur(ca.tableau)} tapés à la main dans le tableau (pas dans le détail ci-dessous)`) : null,
     ca.nights.length ? nightBars(ca.nights) : el("div", { class: "muted small", style: "margin-top:8px" }, "Rien de vendu cette semaine.")));
   // Répartition
   const views = [["by_product", "Produits"], ["by_livreur", "Livreurs"], ["by_franchise", "Franchisés"]];
@@ -1033,22 +1056,10 @@ function viewCompta() {
     el("div", { class: "seg", style: "margin:8px 0 10px;background:var(--soft)" }, views.map(([k, l]) =>
       el("button", { class: cur === k ? "on" : "", onclick: () => { S.pieView = k; tap(); render(); } }, l))),
     ca[cur].length ? donut(ca[cur], cur) : el("div", { class: "muted small" }, "Rien pour l'instant.")));
-  // Bénéfice
-  const line = (label, v, minus) => el("div", { class: "kv small" }, el("span", {}, label), el("b", { class: minus ? "minus" : "" }, (minus ? "− " : "") + eur(v)));
-  list.append(el("div", { class: "card calc" }, el("b", {}, "📈 Bénéfice"),
-    line("Chiffre d'affaires", ca.total),
-    c.goods === null ? el("div", { class: "kv small" }, el("span", {}, "Coût des produits vendus"), el("b", { class: "minus" }, "illisible"))
-      : line("Coût des produits vendus (prix d'achat)", c.goods, true),
-    line("Charges des livreurs", sp.charges_livreurs, true), line("Paye des livreurs", sp.paye, true),
-    line("Charges du ravitailleur", sp.charges_ravi, true),
-    el("div", { class: "kv" }, el("b", {}, "= Bénéfice"), el("b", { style: c.profit < 0 ? "color:var(--red)" : "" }, c.profit === null ? "—" : eur(c.profit))),
-    c.goods === null ? el("div", { class: "badge warn", style: "margin-top:6px" }, "⚠️ Prix d'achat illisibles (tableau Compta, onglet STOCK, ligne 3) : script Google à mettre à jour ?") : null,
-    c.unpriced.length ? el("div", { class: "muted small", style: "margin-top:6px" }, `⚠️ Sans prix d'achat (pas comptés dans le coût) : ${c.unpriced.join(", ")}`) : null,
-    el("div", { class: "muted small", style: "margin-top:6px" }, `Trésorerie = CA − charges − paye − invest (${eur(sp.invest)}) : l'argent gagné ou dépensé cette semaine, achats de stock compris.`)));
   // Dépenses
-  const spent = [["Charges livreurs", sp.charges_livreurs], ["Paye livreurs", sp.paye], ["Charges ravitailleur", sp.charges_ravi],
-                 ["Invest (stock)", sp.invest]].filter(([, v]) => v > 0).map(([name, value]) => ({ name, value }));
-  list.append(el("div", { class: "card" }, el("b", {}, "🧾 Dépenses et invest"),
+  const spent = [["Charges livreurs", sp.charges_livreurs], ["Paye livreurs", sp.paye], ["Tapé dans le tableau", sp.livreurs_tableau],
+                 ["Charges ravitailleur", sp.charges_ravi], ["Invest (stock)", sp.invest]].filter(([, v]) => v > 0).map(([name, value]) => ({ name, value }));
+  list.append(el("div", { class: "card" }, el("b", {}, "🧾 Où part l'argent"),
     el("div", { style: "margin-top:10px" }, spent.length ? donut(spent, "spent") : el("div", { class: "muted small" }, "Aucune dépense cette semaine.")),
     sp.remis ? el("div", { class: "muted small", style: "margin-top:8px" }, `💸 Remis par le ravitailleur au dispatch : ${eur(sp.remis)} (pas une dépense)`) : null));
   // Où est l'argent

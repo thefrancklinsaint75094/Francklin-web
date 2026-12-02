@@ -916,3 +916,12 @@ simple qui respecte le mur de confidentialité (§12).
      (`status = 'proposed'`), hors de son solde et de RAVI jusqu'à ✅ du dispatch (chat ou appli) ; refusées, elles
      restent dans la base (`refused`) sans jamais compter. Photo du ticket gardée chez Telegram (`photo_file_id`),
      affichée dans l'appli à la demande. Les mouvements notés par le dispatch lui-même restent directs.
+
+196. **Compta : les tableaux font foi, toutes les charges déduites** (l'exploitant : « sur mon tableau Compta il reste
+     200 € de bénéfice car ça déduit aussi les charges que le ravitailleur a eues ; sur la mini-application on ne
+     peut pas les voir »). Les charges et la paye des livreurs (lignes 46 à 57 des onglets du jour), les ventes et
+     les lignes RAVI tapées à la main comptent : ce que le tableau a en plus du bot apparaît sur sa propre ligne
+     (« tapé dans le tableau »). Une ligne RAVI sans nom de ravitailleur n'est plus ignorée : elle compte dans le
+     Compta, et dans le compte du seul ravitailleur nommé cette semaine. Le bénéfice net est affiché ligne par
+     ligne (CA − prix d'achat − charges − paye − charges du ravitailleur) ; l'invest n'est pas déduit, comme dans
+     le tableau Compta. « Trésorerie » devient « Reste en caisse ».
