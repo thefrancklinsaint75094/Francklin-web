@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Dispatch</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: var(--tg-theme-secondary-bg-color, #f2f2f7);
@@ -227,16 +229,214 @@ select { width: 100%; font: inherit; color: var(--text); background: var(--soft)
 .chk.bad .t { color: var(--red); font-weight: 600; }
 .chk small { display: block; color: var(--red); font-weight: 400; }
 .sumup { margin-top: 10px; font-weight: 600; font-size: 14px; }
+/* =====================================================================================================
+   Habillage « Apple » : typographie, icônes, verre dépoli, ressorts et mouvements.
+   Vient après tout le reste : ne change que l'apparence, jamais le fonctionnement.
+   ===================================================================================================== */
+:root {
+  --green: #34c759; --orange: #ff9500; --red: #ff3b30; --blue: #007aff; --violet: #af52de; --teal: #30b0c7;
+  --pink: #ff2d55; --indigo: #5856d6; --grey: #8e8e93; --yellow: #ffcc00;
+  --radius: 18px;
+  --glass: rgba(249, 249, 251, .78);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 14px rgba(0, 0, 0, .04);
+  --seg-on: #ffffff;
+  --spring: cubic-bezier(.32, .72, 0, 1);
+  --bounce: cubic-bezier(.34, 1.56, .64, 1);
+  --font: -apple-system, "SF Pro Text", Inter, "Segoe UI", Roboto, system-ui, sans-serif;
+  --round: "SF Pro Rounded", ui-rounded, -apple-system, Inter, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --blue: #0a84ff; --violet: #bf5af2; --teal: #40c8e0;
+    --pink: #ff375f; --indigo: #5e5ce6; --grey: #98989d; --yellow: #ffd60a;
+    --glass: rgba(22, 22, 24, .74);
+    --shadow: none;
+    --seg-on: #636366;
+    --line: rgba(255, 255, 255, .10);
+    --soft: rgba(118, 118, 128, .24);
+  }
+}
+html, body { font-family: var(--font); font-size: 15px; letter-spacing: -.1px; -webkit-font-smoothing: antialiased; }
+b, strong, .num, .price, .kpi b, .stat b, .big, .eta b { font-variant-numeric: tabular-nums; }
+
+/* ---------- grand titre qui se replie en barre de verre au défilement */
+.top { padding: 14px 16px 8px; transition: background .25s, box-shadow .25s, padding .3s var(--spring);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+.top h1 { font-size: 32px; font-weight: 800; letter-spacing: -.8px; line-height: 1.1;
+  transition: font-size .3s var(--spring), letter-spacing .3s var(--spring); }
+.top .sub { font-size: 13px; transition: opacity .2s, height .3s var(--spring); }
+.top.compact { background: var(--glass); box-shadow: 0 .5px 0 var(--line); padding: 8px 16px; }
+.top.compact h1 { font-size: 18px; letter-spacing: -.3px; }
+.top.compact .sub { opacity: 0; height: 0; overflow: hidden; }
+.back { background: none; padding: 0 4px; color: var(--accent); font-size: 17px; font-weight: 500; display: flex; align-items: center; gap: 2px; }
+.back svg { width: 22px; height: 22px; }
+.live { background: var(--card); border-radius: 99px; padding: 5px 10px 5px 8px; font-weight: 600; font-variant-numeric: tabular-nums; box-shadow: var(--shadow); }
+.dot { position: relative; }
+.dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: ping 2s var(--spring) infinite; }
+.dot.off::after { animation: none; }
+@keyframes ping { 0% { transform: scale(1); opacity: .7; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+
+/* ---------- barre d'onglets en verre, icônes au trait qui se remplissent */
+.tabbar { background: var(--glass); border-top: 0; box-shadow: 0 -.5px 0 var(--line);
+  -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); padding-top: 6px; }
+.tab { font-size: 10.5px; font-weight: 600; gap: 3px; letter-spacing: 0; transition: transform .2s var(--spring); }
+.tab .i { filter: none; opacity: 1; width: 28px; height: 26px; display: grid; place-items: center; }
+.tab .i svg { width: 26px; height: 26px; transition: transform .45s var(--bounce); }
+.tab .i svg .fill { fill-opacity: 0; transition: fill-opacity .25s; }
+.tab.on .i svg .fill { fill-opacity: 1; }
+.tab.on .i svg { --icon-cut: var(--card); }
+.tab.pop .i svg { animation: tabpop .5s var(--bounce); }
+@keyframes tabpop { 0% { transform: scale(.7); } 55% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.tab .n { top: 0; left: calc(50% + 4px); font-weight: 700; box-shadow: 0 0 0 2px var(--card); }
+.tab .n.pop { animation: badge .5s var(--bounce); }
+@keyframes badge { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+
+/* ---------- cartes, sections, listes groupées */
+.card { border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+.list { padding: 0 16px; gap: 12px; }
+.h2 { margin: 24px 20px 8px; text-transform: none; font-size: 20px; color: var(--text); letter-spacing: -.4px; font-weight: 700; }
+.h2 .more { font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.stats, .kpis, .tools, .chips { padding: 0 16px; }
+.stat, .kpi { border-radius: 16px; box-shadow: var(--shadow); padding: 12px 6px; }
+.stat b, .kpi b { font-family: var(--round); font-size: 21px; font-weight: 700; letter-spacing: -.5px; }
+.kpi b { font-size: 22px; }
+.stat span, .kpi span { font-size: 11.5px; font-weight: 500; }
+.big { font-family: var(--round); font-size: 40px; letter-spacing: -1.2px; }
+.route .eta b { font-family: var(--round); font-size: 24px; }
+
+/* pastilles d'état teintées, comme iOS */
+.pill { font-weight: 600; padding: 4px 9px; letter-spacing: 0; }
+.p-pending { background: color-mix(in srgb, var(--orange) 16%, transparent); color: var(--orange); }
+.p-assigned { background: color-mix(in srgb, var(--blue) 15%, transparent); color: var(--blue); }
+.p-delivered { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+.p-alert { background: color-mix(in srgb, var(--red) 15%, transparent); color: var(--red); }
+.p-pick { background: color-mix(in srgb, var(--violet) 15%, transparent); color: var(--violet); }
+.badge { border-radius: 8px; padding: 4px 9px; }
+.badge.warn { background: color-mix(in srgb, var(--red) 12%, transparent); }
+.card.alert { box-shadow: inset 0 0 0 2px var(--red), var(--shadow); }
+
+/* boutons : pleins et ronds, et tout ce qui se touche s'enfonce un peu */
+.btn { border-radius: 12px; padding: 12px 8px; font-size: 14px; }
+.btn.main { box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent); }
+.full { padding: 15px; border-radius: 14px; font-size: 16px; }
+.card.tap, button.card.tap, .btn, .cmd, .chip, .quick button, .choice, .mini.tap, .icon-btn, .legend button, .seg button, .live, .more {
+  transition: transform .35s var(--spring), opacity .2s, background-color .2s; }
+.card.tap:active, button.card.tap:active, .quick button:active, .choice:active { transform: scale(.97); opacity: 1; }
+.btn:active, .chip:active, .icon-btn:active { transform: scale(.94); }
+.cmd:active, .mini.tap:active { opacity: .55; }
+.tab:active { transform: scale(.88); }
+
+/* contrôle segmenté : la pastille blanche glisse d'un choix à l'autre */
+.seg { position: relative; background: var(--soft); border-radius: 11px; padding: 2px; margin: 4px 16px 12px; }
+.seg button { position: relative; z-index: 1; color: var(--text); font-weight: 500; border-radius: 9px; padding: 7px 4px; }
+.seg button.on { background: transparent; color: var(--text); font-weight: 600; }
+.seg button small { opacity: .55; font-weight: 600; }
+.seg button.on small { opacity: .8; }
+.seg-ind { position: absolute; top: 2px; bottom: 2px; left: 0; width: 0; border-radius: 9px; background: var(--seg-on); z-index: 0;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .04); transition: left .38s var(--spring), width .38s var(--spring); }
+.toggle { border-radius: 11px; padding: 2px; }
+.toggle button { border-radius: 9px; }
+.toggle button.on { background: var(--seg-on); box-shadow: 0 3px 8px rgba(0, 0, 0, .12); }
+
+/* champs */
+input, textarea, select { border: 0; background: var(--soft); border-radius: 12px; padding: 12px 14px; font-size: 16px; }
+input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.search { margin: 2px 16px 12px; width: calc(100% - 32px); border-radius: 12px; padding-left: 14px; }
+.switch { background: var(--soft); transition: background .25s; }
+.switch::after { transition: left .35s var(--bounce); box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 1px 1px rgba(0,0,0,.16); }
+
+/* fenêtre du bas : ressort iOS, fond flouté, on la ferme en la tirant vers le bas */
+.sheet-bg { display: block; opacity: 0; pointer-events: none; transition: opacity .35s; background: rgba(0, 0, 0, .38); }
+.sheet-bg.open { opacity: 1; pointer-events: auto; }
+.sheet { border-radius: 22px 22px 0 0; padding: 6px 18px calc(18px + env(safe-area-inset-bottom));
+  transition: transform .5s var(--spring), visibility .5s; box-shadow: 0 -10px 40px rgba(0, 0, 0, .18); }
+.sheet.drag { transition: none; }
+.sheet .grab { width: 40px; height: 5px; background: var(--soft); margin: 6px auto 14px; }
+.sheet h3 { font-size: 22px; font-weight: 800; letter-spacing: -.5px; margin-bottom: 6px; }
+
+/* message éphémère : pastille de verre qui descend du haut */
+.toast { top: calc(10px + env(safe-area-inset-top)); bottom: auto; left: 50%; right: auto; transform: translate(-50%, -140%);
+  max-width: calc(100% - 32px); width: max-content; border-radius: 99px; padding: 12px 20px; font-weight: 600; text-align: center;
+  background: rgba(28, 28, 30, .88); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .25); transition: transform .5s var(--bounce), opacity .3s; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* bouton ＋ */
+.fab { width: 58px; height: 58px; display: grid; place-items: center; right: 18px; bottom: calc(86px + env(safe-area-inset-bottom));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent));
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 45%, transparent), 0 2px 6px rgba(0, 0, 0, .15);
+  transition: transform .4s var(--bounce); animation: fabin .6s var(--bounce) both; }
+.fab svg { width: 28px; height: 28px; }
+.fab:active { transform: scale(.88) rotate(90deg); }
+@keyframes fabin { from { transform: scale(0) rotate(-90deg); } to { transform: none; } }
+
+/* icônes carrées arrondies en couleur (comme Réglages sur iPhone) */
+.sq { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: #fff; flex: none; }
+.sq svg { width: 19px; height: 19px; }
+.sq.lg { width: 46px; height: 46px; border-radius: 13px; }
+.sq.lg svg { width: 26px; height: 26px; }
+.c-blue { background: linear-gradient(180deg, #3d9bff, #007aff); } .c-green { background: linear-gradient(180deg, #4cd964, #28b44b); }
+.c-orange { background: linear-gradient(180deg, #ffad33, #ff8a00); } .c-red { background: linear-gradient(180deg, #ff6259, #ff3b30); }
+.c-pink { background: linear-gradient(180deg, #ff5c7c, #ff2d55); } .c-violet { background: linear-gradient(180deg, #c77dff, #a74fd8); }
+.c-teal { background: linear-gradient(180deg, #5ac8e0, #2aa6c2); } .c-indigo { background: linear-gradient(180deg, #7a78ff, #5856d6); }
+.c-grey { background: linear-gradient(180deg, #a3a3a8, #7c7c82); }
+.group { padding: 0; overflow: hidden; }
+.group .cmd { padding: 11px 16px; gap: 14px; border-bottom: 0; position: relative; }
+.group .cmd::after { content: ""; position: absolute; left: 60px; right: 0; bottom: 0; height: .5px; background: var(--line); }
+.group .cmd:last-child::after { display: none; }
+.group .cmd .chev { color: var(--muted); opacity: .6; width: 14px; height: 14px; }
+.cmd .grow { font-size: 16px; font-weight: 500; }
+.me { display: flex; align-items: center; gap: 14px; }
+.me .av { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-family: var(--round);
+  font-size: 24px; font-weight: 700; background: linear-gradient(145deg, #7a78ff, #007aff 55%, #30b0c7); flex: none; }
+.me b { font-size: 20px; letter-spacing: -.4px; }
+.quick { gap: 12px; }
+.quick button { background: var(--soft); border-radius: 18px; padding: 16px 10px 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.quick button .sq { margin-bottom: 6px; }
+.quick button.wide { flex-direction: row; justify-content: flex-start; text-align: left; gap: 14px; padding: 14px 16px; }
+.quick button.wide .sq { margin: 0; }
+.quick button.wide small { margin-top: 0; }
+
+/* chargement : des cartes fantômes qui brillent au lieu d'un texte */
+.skel { height: 86px; border-radius: var(--radius); background: var(--card); position: relative; overflow: hidden; box-shadow: var(--shadow); }
+.skel.s { height: 56px; }
+.skel::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 6%, transparent), transparent);
+  animation: shine 1.3s ease-in-out infinite; }
+@keyframes shine { to { transform: translateX(100%); } }
+.empty b { font-size: 44px; margin-bottom: 10px; animation: float 3.2s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-5px); } }
+
+/* arrivée d'un écran : glisse et apparaît, les cartes l'une après l'autre */
+.enter-r { animation: inR .45s var(--spring) both; }
+.enter-l { animation: inL .45s var(--spring) both; }
+.enter-f { animation: inF .35s ease both; }
+@keyframes inR { from { opacity: 0; transform: translateX(28px); } }
+@keyframes inL { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes inF { from { opacity: 0; } }
+.stagger .list > *, .stagger .stats > *, .stagger .kpis > * { animation: up .5s var(--spring) both; }
+.stagger .list > :nth-child(2), .stagger .stats > :nth-child(2), .stagger .kpis > :nth-child(2) { animation-delay: .04s; }
+.stagger .list > :nth-child(3), .stagger .stats > :nth-child(3), .stagger .kpis > :nth-child(3) { animation-delay: .08s; }
+.stagger .list > :nth-child(4), .stagger .stats > :nth-child(4) { animation-delay: .12s; }
+.stagger .list > :nth-child(5) { animation-delay: .16s; }
+.stagger .list > :nth-child(6) { animation-delay: .2s; }
+.stagger .list > :nth-child(n+7) { animation-delay: .24s; }
+@keyframes up { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+.card.fresh { animation: fresh 1.6s ease 3, up .5s var(--spring) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
 </style>
 </head>
 <body>
-<header class="top">
+<header class="top" id="top">
   <button class="back hidden" id="back" aria-label="Retour">‹ Plus</button>
   <div class="t"><h1 id="title">Courses</h1><div class="sub" id="night">Chargement…</div></div>
   <div class="live"><span class="dot" id="live"></span><span id="updated">—</span></div>
 </header>
 
-<main id="view"><div class="loading">Chargement…</div></main>
+<main id="view"><div class="list" style="margin-top:8px"><div class="skel"></div><div class="skel"></div><div class="skel s"></div></div></main>
 
 <nav class="tabbar" id="tabbar"></nav>
 <div class="sheet-bg" id="sheet-bg"></div>
@@ -248,21 +448,51 @@ select { width: 100%; font: inherit; color: var(--text); background: var(--soft)
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("secondary_bg_color"); tg.setBackgroundColor("secondary_bg_color"); } catch (e) {} }
 const INIT = tg ? tg.initData : "";
+// Icônes au trait (24 × 24) ; la partie « fill » se remplit quand l'onglet est choisi.
+const ICONS = {
+  courses: '<path class="fill" fill="currentColor" d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path stroke="var(--icon-cut, currentColor)" d="M3.5 7.5 12 12l8.5-4.5 M12 12v9 M7.8 5.2l8.4 4.6"/>',
+  livreurs: '<circle class="fill" fill="currentColor" cx="9" cy="7.5" r="3.5"/><path class="fill" fill="currentColor" d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5z"/><circle cx="9" cy="7.5" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5z M16 4.3a3.5 3.5 0 0 1 0 6.4 M18.5 13.9c1.8.9 3 2.8 3 5.1"/>',
+  argent: '<rect class="fill" fill="currentColor" x="2.5" y="5.5" width="19" height="13" rx="3"/><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><circle cx="12" cy="12" r="2.6" stroke="var(--icon-cut, currentColor)"/><path d="M6 9.5v5 M18 9.5v5" stroke="var(--icon-cut, currentColor)"/>',
+  compta: '<path class="fill" fill="currentColor" d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 2.5a6.5 6.5 0 0 1 6.5 6.5H15z"/>',
+  plus: '<rect class="fill" fill="currentColor" x="3" y="3" width="7.5" height="7.5" rx="2"/><rect class="fill" fill="currentColor" x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect class="fill" fill="currentColor" x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect class="fill" fill="currentColor" x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
+  box: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z M3.5 7.5 12 12l8.5-4.5 M12 12v9"/>',
+  tag: '<path d="M3 12.2V4.5A1.5 1.5 0 0 1 4.5 3h7.7l8.8 8.8a1.5 1.5 0 0 1 0 2.1l-7.1 7.1a1.5 1.5 0 0 1-2.1 0z"/><circle cx="7.8" cy="7.8" r="1.6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.4 2"/>',
+  team: '<circle cx="9" cy="7.5" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5 M16 4.3a3.5 3.5 0 0 1 0 6.4 M18.5 13.9c1.8.9 3 2.8 3 5.1"/>',
+  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
+  list: '<path d="M9 6h11 M9 12h11 M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>',
+  receipt: '<path d="M5 3h14v18l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21z M8.5 8h7 M8.5 12h7 M8.5 16h4"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8 M4 4v4h4 M4 13a8 8 0 0 0 14.6 4.5L20 16 M20 20v-4h-4"/>',
+  cash: '<rect x="2.5" y="5.5" width="19" height="13" rx="3"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5 M18 9.5v5"/>',
+  swap: '<path d="M4 8h15 M15 4l4 4-4 4 M20 16H5 M9 12l-4 4 4 4"/>',
+  plusSign: '<path d="M12 5v14 M5 12h14"/>',
+  chevron: '<path d="M9 5l7 7-7 7"/>',
+  back: '<path d="M15 4.5 7.5 12l7.5 7.5"/>',
+};
+function icon(name, cls) {
+  const span = document.createElement("span");
+  span.className = cls || "ic";
+  span.style.display = "contents";
+  span.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+  return span;
+}
+const sq = (name, color, big) => el("span", { class: `sq c-${color}${big ? " lg" : ""}` }, icon(name));
+
 // 4 onglets en bas ; le reste est rangé dans « Plus » (sous-écrans avec un retour).
 const TABS = [
-  { key: "courses", icon: "🚚", label: "Courses" },
-  { key: "livreurs", icon: "🛵", label: "Livreurs" },
-  { key: "argent", icon: "💶", label: "Argent" },
-  { key: "compta", icon: "📊", label: "Compta", dispatch: true },
-  { key: "plus", icon: "☰", label: "Plus" },
+  { key: "courses", icon: "courses", label: "Courses" },
+  { key: "livreurs", icon: "livreurs", label: "Livreurs" },
+  { key: "argent", icon: "argent", label: "Argent" },
+  { key: "compta", icon: "compta", label: "Compta", dispatch: true },
+  { key: "plus", icon: "plus", label: "Plus" },
 ];
 const myTabs = () => TABS.filter((t) => !t.dispatch || (S.data && S.data.me.dispatch));
 const PLUS = [
-  { key: "stock", icon: "📦", label: "Stock", about: "box et livreurs, recharger, transfert" },
-  { key: "products", icon: "🍾", label: "Produits", about: "catalogue, surnoms, goûts" },
-  { key: "history", icon: "🕘", label: "Historique", about: "tous les avis ; corriger ou supprimer une saisie" },
-  { key: "team", icon: "👥", label: "Équipe", about: "inscriptions, rôles, prénoms, messages" },
-  { key: "settings", icon: "⚙️", label: "Réglages et commandes", about: "notifications, guide des livreurs, commandes du chat" },
+  { key: "stock", icon: "box", color: "orange", label: "Stock", about: "box et livreurs, recharger, transfert" },
+  { key: "products", icon: "tag", color: "pink", label: "Produits", about: "catalogue, surnoms, goûts" },
+  { key: "history", icon: "clock", color: "blue", label: "Historique", about: "tous les avis ; corriger ou supprimer une saisie" },
+  { key: "team", icon: "team", color: "green", label: "Équipe", about: "inscriptions, rôles, prénoms, messages" },
+  { key: "settings", icon: "gear", color: "grey", label: "Réglages et commandes", about: "notifications, guide des livreurs, commandes du chat" },
 ];
 const SCREENS = [...TABS, ...PLUS];
 const S = { screen: "courses", tab: "courses", money: "cash", hist: "feed", seg: null, open: null, data: null, feed: [], feedImportant: false, busy: false, cache: {}, q: "" };
@@ -374,19 +604,27 @@ function bars() {
   const d = S.data;
   const counts = d ? { courses: d.pending.length, livreurs: d.livreurs.filter((l) => l.on_duty).length, argent: d.to_validate || 0 } : {};
   $("tabbar").style.setProperty("--tabs", myTabs().length);
-  $("tabbar").replaceChildren(...myTabs().map((t) => el("button", { class: "tab" + (S.tab === t.key ? " on" : ""), onclick: () => { tap(); go(t.key); } },
-    el("span", { class: "i" }, t.icon), t.label,
-    counts[t.key] ? el("span", { class: "n" + (["courses", "argent"].includes(t.key) ? "" : " soft") }, counts[t.key]) : null)));
+  const prev = S.counts || {}, popTab = S.popTab;
+  S.counts = counts; S.popTab = null;
+  $("tabbar").replaceChildren(...myTabs().map((t) => el("button", { class: "tab" + (S.tab === t.key ? " on" : "") + (popTab === t.key ? " pop" : ""),
+      onclick: () => { tap(); if (S.tab !== t.key) S.popTab = t.key; go(t.key); } },
+    el("span", { class: "i" }, icon(t.icon)), t.label,
+    counts[t.key] ? el("span", { class: "n" + (["courses", "argent"].includes(t.key) ? "" : " soft") + (counts[t.key] !== prev[t.key] ? " pop" : "") }, counts[t.key]) : null)));
   const sub = !TABS.some((t) => t.key === S.screen);
   $("back").classList.toggle("hidden", !sub);
   if (tg) { if (sub || $("sheet").classList.contains("open")) tg.BackButton.show(); else tg.BackButton.hide(); }
 }
+$("back").replaceChildren(icon("back"), "Plus");
 $("back").addEventListener("click", () => { tap(); go("plus"); });
+// Grand titre : il se replie dans une barre de verre dès qu'on fait défiler.
+addEventListener("scroll", () => { $("top").classList.toggle("compact", scrollY > 24); }, { passive: true });
 
 function go(key) {
   if (key === "home") { key = "courses"; S.seg = "live"; }       // anciens liens : « En direct »
   if (["cash", "ravi", "bilan"].includes(key)) { S.money = key; key = "argent"; }
   if (["feed", "actions"].includes(key)) { S.hist = key; key = "history"; }
+  const order = (k) => { const i = TABS.findIndex((t) => t.key === k); return i < 0 ? TABS.length + PLUS.findIndex((p) => p.key === k) : i; };
+  S.anim = key === S.screen ? "f" : order(key) > order(S.screen) ? "r" : "l";
   S.screen = key; S.open = null; S.q = ""; window.scrollTo(0, 0);
   S.tab = TABS.some((t) => t.key === key) ? key : "plus";
   $("title").textContent = SCREENS.find((s) => s.key === key).label;
@@ -402,8 +640,54 @@ function render() {
   const views = { courses: viewCourses, livreurs: viewLivreurs, argent: viewMoney, compta: viewCompta, plus: viewPlusMenu, stock: viewStock,
                   products: viewProducts, history: viewHistory, team: viewTeam, settings: viewPlus };
   const v = views[S.screen]();
-  const fab = el("button", { class: "fab", "aria-label": "Ajouter", onclick: quickActions }, "＋");
-  $("view").replaceChildren(...nodes(v, fab, el("div", { style: "height:70px" })));
+  if (!$("fab")) document.body.append(el("button", { class: "fab", id: "fab", "aria-label": "Ajouter", onclick: quickActions }, icon("plusSign")));
+  const view = $("view");
+  view.replaceChildren(...nodes(v, el("div", { style: "height:70px" })));
+  if (S.anim) {                                      // un nouvel écran : il glisse, ses cartes arrivent l'une après l'autre
+    view.className = `enter-${S.anim} stagger`;
+    void view.offsetWidth;
+    clearTimeout(render.t); render.t = setTimeout(() => { view.className = ""; }, 700);
+    countUp(view);
+    S.anim = null;
+  }
+  segSlide(view);
+}
+
+// Contrôle segmenté : la pastille part de l'ancien choix et glisse jusqu'au nouveau.
+function segSlide(root) {
+  S.segPos = S.segPos || {};
+  root.querySelectorAll(".seg").forEach((seg, i) => {
+    const on = seg.querySelector("button.on");
+    if (!on) return;
+    const key = S.screen + ":" + i;
+    const ind = el("i", { class: "seg-ind" });
+    seg.prepend(ind);
+    const to = { left: on.offsetLeft, width: on.offsetWidth };
+    const from = S.segPos[key];
+    if (from && (from.left !== to.left || from.width !== to.width)) {
+      ind.style.transition = "none"; ind.style.left = from.left + "px"; ind.style.width = from.width + "px";
+      void ind.offsetWidth; ind.style.transition = "";
+    }
+    ind.style.left = to.left + "px"; ind.style.width = to.width + "px";
+    S.segPos[key] = to;
+  });
+}
+
+// Les chiffres clés défilent jusqu'à leur valeur à l'ouverture d'un écran.
+function countUp(root) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  root.querySelectorAll(".kpi b, .stat b, .big").forEach((b) => {
+    const text = b.textContent.trim(), euro = text.endsWith("€");
+    const target = parseFloat(text.replace(/[\s\u202f€]/g, "").replace(",", "."));
+    if (!isFinite(target) || target === 0 || b.children.length) return;
+    const t0 = performance.now(), dur = 650;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3), v = target * e;
+      b.textContent = euro ? eur(k < 1 ? Math.round(v) : target) : String(Math.round(v));
+      if (k < 1 && b.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
 }
 
 function stats() {
@@ -590,7 +874,8 @@ function viewLivreurs() {
 
 function sectionState(name) {
   const s = S.cache[name];
-  if (!s || s.loading) return el("div", { class: "loading" }, "Lecture des tableaux…");
+  if (!s || s.loading) return el("div", { class: "list", style: "margin-top:6px" }, el("div", { class: "skel" }), el("div", { class: "skel" }),
+    el("div", { class: "skel s" }), el("div", { class: "muted small", style: "text-align:center;padding:6px" }, "Lecture des tableaux…"));
   if (!s.ok) return el("div", { class: "list" }, el("div", { class: "card empty" }, el("b", {}, "⚠️"), plain(s.error || "Indisponible"),
     el("button", { class: "btn full", onclick: () => loadSection(name) }, "Réessayer")));
   return null;
@@ -921,16 +1206,16 @@ async function actionSheet(i) {
 async function quickActions() {
   tap();
   const f = await forms().catch(() => ({}));
-  const tile = (icon, label, about, fn, wide) => el("button", { class: wide ? "wide" : "", onclick: () => { tap(); fn(); } },
-    el("b", {}, icon), label, el("small", {}, about));
-  openSheet(el("h3", {}, "Que veux-tu ajouter ?"),
+  const tile = (ic, color, label, about, fn, wide) => el("button", { class: wide ? "wide" : "", onclick: () => { tap(); fn(); } },
+    sq(ic, color, true), wide ? el("span", {}, label, el("small", {}, about)) : nodes(label, el("small", {}, about)));
+  openSheet(el("h3", {}, "Ajouter"),
     el("div", { class: "quick" },
-      f.can_order === false ? null : tile("📦", "Nouvelle commande", "adresse + produits", newOrder, true),
-      tile("🧮", "Récap de ventes", "ventes à la main", salesForm),
-      tile("🧾", "Charge / paye", "dépense d'un livreur", () => expenseForm()),
-      tile("🔄", "Recharger", "produits à un livreur", () => restockForm(false)),
-      tile("💶", "Cash récupéré", "argent d'un livreur", () => restockForm(true)),
-      tile("↔️", "Transfert", "d'un livreur à un autre", swipeForm, true)));
+      f.can_order === false ? null : tile("box", "blue", "Nouvelle commande", "adresse + produits", newOrder, true),
+      tile("list", "indigo", "Récap de ventes", "ventes à la main", salesForm),
+      tile("receipt", "red", "Charge / paye", "dépense d'un livreur", () => expenseForm()),
+      tile("refresh", "green", "Recharger", "produits à un livreur", () => restockForm(false)),
+      tile("cash", "teal", "Cash récupéré", "argent d'un livreur", () => restockForm(true)),
+      tile("swap", "violet", "Transfert", "d'un livreur à un autre", swipeForm, true)));
 }
 
 // ------------------------------------------------------------------ 📊 Compta (dispatch) : la semaine depuis le reset
@@ -1077,11 +1362,13 @@ function viewCompta() {
 
 function viewPlusMenu() {
   const d = S.data;
+  const initials = String(d.me.name || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return el("div", { class: "list", style: "margin-top:4px" },
-    el("div", { class: "card" }, el("b", {}, d.me.name), el("div", { class: "muted small" }, d.me.dispatch ? "Dispatch" : "Franchisé")),
-    el("div", { class: "card" }, PLUS.map((p) => el("button", { class: "cmd", onclick: () => { tap(); go(p.key); } },
-      el("span", { style: "font-size:22px" }, p.icon), el("span", { class: "grow" }, p.label, el("small", {}, p.about)),
-      el("span", { class: "muted" }, "›")))));
+    el("div", { class: "card me" }, el("span", { class: "av" }, initials),
+      el("div", {}, el("b", {}, d.me.name), el("div", { class: "muted small" }, d.me.dispatch ? "Dispatch" : "Franchisé"))),
+    el("div", { class: "card group" }, PLUS.map((p) => el("button", { class: "cmd", onclick: () => { tap(); go(p.key); } },
+      sq(p.icon, p.color), el("span", { class: "grow" }, p.label, el("small", {}, p.about)),
+      el("span", { class: "chev" }, icon("chevron"))))));
 }
 
 // Argent : caisse des livreurs, ravitailleur (dispatch) et bilan de la nuit au même endroit.
@@ -1219,16 +1506,35 @@ function viewPlus() {
 // ------------------------------------------------------------------ fenêtres du bas
 function openSheet(...kids) {
   $("sheet-body").replaceChildren(...nodes(kids));
-  $("sheet-bg").style.display = "block";
+  $("sheet").scrollTop = 0; $("sheet").style.transform = "";
+  $("sheet-bg").classList.add("open");
   requestAnimationFrame(() => $("sheet").classList.add("open"));
   if (tg) tg.BackButton.show();
 }
 function closeSheet() {
-  $("sheet").classList.remove("open"); $("sheet-bg").style.display = "none";
+  $("sheet").classList.remove("open"); $("sheet-bg").classList.remove("open"); $("sheet").style.transform = "";
   bars();
   render();
 }
 $("sheet-bg").addEventListener("click", closeSheet);
+// On ferme la fenêtre en la tirant vers le bas (depuis le haut de la fenêtre).
+(function sheetDrag() {
+  const sh = $("sheet"); let y0 = null, dy = 0;
+  sh.addEventListener("touchstart", (e) => { if (sh.scrollTop > 0) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+  sh.addEventListener("touchmove", (e) => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0) { sh.classList.remove("drag"); sh.style.transform = ""; return; }
+    sh.classList.add("drag"); sh.style.transform = `translateY(${dy}px)`;
+    $("sheet-bg").style.opacity = String(Math.max(0, 1 - dy / 400));
+  }, { passive: true });
+  sh.addEventListener("touchend", () => {
+    if (y0 === null) return;
+    sh.classList.remove("drag"); $("sheet-bg").style.opacity = "";
+    if (dy > 110) { tap(); closeSheet(); } else sh.style.transform = "";
+    y0 = null;
+  });
+})();
 if (tg) tg.BackButton.onClick(() => { if ($("sheet").classList.contains("open")) closeSheet(); else go("plus"); });
 
 // Pourquoi ce livreur : libre ou occupé, distance / temps de trajet, stock, goûts.
