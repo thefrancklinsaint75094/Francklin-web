@@ -925,3 +925,13 @@ simple qui respecte le mur de confidentialité (§12).
      Compta, et dans le compte du seul ravitailleur nommé cette semaine. Le bénéfice net est affiché ligne par
      ligne (CA − prix d'achat − charges − paye − charges du ravitailleur) ; l'invest n'est pas déduit, comme dans
      le tableau Compta. « Trésorerie » devient « Reste en caisse ».
+
+197. **Appli Dispatch : habillage « Apple »** (l'exploitant : « elle est trop statique… ce qui rend une application
+     facile, c'est le visuel ; les gens aiment Apple pour ce côté facile : les icônes, l'architecture, la
+     typographie »). Seule l'apparence change, pas le fonctionnement : icônes au trait qui se remplissent dans la
+     barre du bas (en verre dépoli), grand titre qui se replie au défilement, icônes carrées en couleur (Plus,
+     ➕), contrôle segmenté dont la pastille glisse, pastilles d'état teintées, fenêtres du bas à ressort qu'on
+     ferme en les tirant, écrans qui glissent et cartes qui arrivent l'une après l'autre, chiffres clés qui
+     défilent, cartes fantômes pendant le chargement, message éphémère en haut. Couleurs système d'iOS, police
+     SF (iPhone) ou Inter (Android). Rien ne bouge au rafraîchissement automatique (6 s), seulement quand on
+     change d'écran ; « réduire les animations » du téléphone est respecté.
