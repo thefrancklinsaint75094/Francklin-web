@@ -935,3 +935,12 @@ simple qui respecte le mur de confidentialité (§12).
      défilent, cartes fantômes pendant le chargement, message éphémère en haut. Couleurs système d'iOS, police
      SF (iPhone) ou Inter (Android). Rien ne bouge au rafraîchissement automatique (6 s), seulement quand on
      change d'écran ; « réduire les animations » du téléphone est respecté.
+
+198. **/ventes : écrire comme on parle** (l'exploitant : « je passe mon temps à rectifier les adresses, mettre des
+     espaces, revenir à la ligne, supprimer le "à" devant le prix pour que le tableau le comprenne ; c'est plus une
+     perte de temps qu'autre chose »). Acceptés tels quels : « à / a / pour / : / = » devant le prix, « balles »,
+     espaces oubliés (« 1US50€ », « 27rue », « 75016paris »), quantité en lettres ou absente (1), « x1 », la vente
+     puis l'adresse sur la même ligne, le livreur en tête de ligne, plusieurs ventes sur une ligne (coupées après
+     « € »), « /ventes jeudi Livreur X » sur une ligne, complément d'adresse sur sa ligne (bât, code, étage…).
+     L'adresse arrive propre dans le tableau. Ces lectures de secours ne valent que si le produit est reconnu par
+     le catalogue tel qu'il est (sa reconnaissance n'est pas modifiée) ; un produit inconnu reste signalé.

@@ -17,6 +17,11 @@ les suivants sont « compris », comme pour les courses). Parenthèses acceptée
 parenthèses à la fin de l'adresse).
 Dépenses du livreur dans le même bloc : « charge = 20 essence » ou « paye = 100 » (seules sur leur ligne, ou au
 bout d'une ligne de vente avec « = ») → zone DÉPENSES LIVREURS de l'onglet (Charges / Paye, montant, motif).
+Écritures pardonnées (l'exploitant ne veut plus rien retoucher) : « 1 US à 50€ », « a 50 », « pour 50 », « : 50 »,
+« 50 balles », « 1US50€ », « un US 50 », « US 50 » (quantité 1), la vente puis l'adresse sur la même ligne, le livreur
+en tête de ligne (« Livreur A 27 rue X 1 US 50 »), plusieurs ventes collées (coupées après chaque « € »), un
+complément d'adresse sur sa ligne (« Bât B code 1234 », « 3e étage »). L'adresse est remise au propre pour le
+tableau (espaces, virgules, ville avec majuscule). Une variante n'est retenue que si le produit est au catalogue.
 Espèces par défaut ; sinon « CB » ou « virement » n'importe où avant le prix (CB compte comme virement :
 la feuille ne connaît que Espèces et Virement). Fonctions pures ici ; l'enregistrement est dans
 handlers/sales.py.
@@ -227,11 +232,64 @@ def _with_total(items: list[dict]) -> list[dict] | None:
     return [{**i, "x": total if k == 0 else 0.0, **({"inc": True} if k else {})} for k, i in enumerate(items)]
 
 
+_NUMBERS = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8,
+            "neuf": 9, "dix": 10}
+_PRICE_END = r"\d{1,5}(?:[.,]\d{1,2})?\s*(?:€|e|eur|euros?)?"
+# « 1 US à 50€ », « 1 US a 50 », « 1 US pour 50 », « 1 US : 50 », « 1 US = 50 » : le petit mot avant le prix.
+_CONNECTOR_RE = re.compile(rf"\s+(?:à|a|pour|au prix de|prix|=|:|-|–)\s*(?={_PRICE_END}\s*(?:\+|$))", re.I)
+_QTY_AFTER_RE = re.compile(rf"^(?P<product>[^\d+].*?)\s+[x×]\s?(?P<qty>\d{{1,3}})\s+(?P<price>{_PRICE_END})$", re.I)
+_NO_QTY_RE = re.compile(rf"^(?P<product>[^\d+].*?)\s+(?P<price>{_PRICE_END})$", re.I)
+_GLUE_RE = re.compile(r"(?<=\d)(?=[^\W\d_])|(?<=[^\W\d_])(?=\d)")
+
+
+def tidy(line: str) -> str:
+    """Les façons d'écrire une vente ramenées à une seule : « 50 balles » → « 50€ », « 1 US,50€ » → « 1 US 50€ »,
+    « 1 US à 50€ » / « 1 US : 50€ » → « 1 US 50€ » (le petit mot juste avant le prix de fin de ligne ou d'un
+    produit suivi de « + »)."""
+    line = re.sub(r"(?<=\d)\s*balles?\b", "€", line, flags=re.I)
+    line = re.sub(r"(?<=[^\W\d_]),\s*(?=\d)", " ", line)
+    parts = [_CONNECTOR_RE.sub(" ", p.strip()) for p in line.split("+")]
+    return " + ".join(p for p in parts if p) if "+" in line else parts[0]
+
+
+def _variants(text: str) -> list[str]:
+    """Autres lectures possibles d'une vente mal tapée, essayées seulement si la lecture normale échoue :
+    « un US 50 » (quantité en lettres), « x1 US 50 », « US x1 50 », « US 50 » (sans quantité : 1),
+    « 1US 50 » / « 1 US50 » (espace oublié)."""
+    out = []
+    words = text.split()
+    if words and _plain(words[0]) in _NUMBERS:
+        out.append(" ".join([str(_NUMBERS[_plain(words[0])])] + words[1:]))
+    if words and re.fullmatch(r"[x×]\d{1,3}|\d{1,3}[x×]", words[0], re.I):
+        out.append(" ".join([words[0].strip("xX×")] + words[1:]))
+    m = _QTY_AFTER_RE.match(text)
+    if m:
+        out.append(f"{m['qty']} {m['product']} {m['price']}")
+    spaced = " ".join(_GLUE_RE.sub(" ", text).split()).replace(" €", "€")
+    if spaced != text:
+        out.append(spaced)
+    m = _NO_QTY_RE.match(text)
+    if m:
+        out.append(f"1 {m['product']} {m['price']}")
+    return out
+
+
 def read_sale(text: str, catalog) -> list[dict] | None:
     """La vente d'une ligne (sans adresse ni mot de paiement) → [{q, name, x[, inc]}], ou None si ce n'est pas
     une vente. « 2 US 60 » ; « 2 US 60 + 1 DIV 40 » (un prix par produit) ; « 2 US + 1 DIV 100 » ou
-    « 2 US 1 DIV 100 » (un prix pour tout). Les noms ne sont pas encore vérifiés (sauf pour couper sans « + »)."""
-    text = " ".join((text or "").split())
+    « 2 US 1 DIV 100 » (un prix pour tout). Les noms ne sont pas encore vérifiés (sauf pour couper sans « + »).
+    Mal tapée (« un US 50 », « US 50 », « 1US50€ »…) : lue quand même si chaque produit est au catalogue."""
+    text = " ".join(tidy(text or "").split())
+    items = _read_sale(text, catalog)
+    if catalog and not (items and all(_known(i["name"], catalog) for i in items)):
+        for alt in _variants(text):
+            other = _read_sale(alt, catalog)
+            if other and all(_whole_name(i["name"], catalog) for i in other):
+                return other
+    return items
+
+
+def _read_sale(text: str, catalog) -> list[dict] | None:
     if "+" in text:
         items = []
         for part in (p.strip() for p in text.split("+")):
@@ -279,6 +337,70 @@ def _whole_name(product: str, catalog) -> bool:
         return False
     match = catalog.match(product)
     return bool(match.product) and (normalize(product) in catalog.index or match.fuzzy)
+
+
+_STREET_GLUE_RE = re.compile(r"\b(\d{1,4}(?:bis|ter)?)(?=(?:rue|av|avenue|bd|boulevard|all[ée]e|impasse|place|chemin|quai|"
+                             r"route|cours|square|passage|villa|cit[ée]|r[ée]sidence)\b)", re.I)
+_SMALL_WORDS = {"sur", "sous", "de", "du", "des", "la", "le", "les", "en", "et", "aux", "au", "d", "l", "lès", "les"}
+
+
+def clean_address(address: str) -> str:
+    """L'adresse telle qu'elle ira dans le tableau : espaces remis (« 27rue », « république75016 »,
+    « 75016paris »), virgules et espaces en trop enlevés, ville avec une majuscule (« 75016 Paris »)."""
+    a = _STREET_GLUE_RE.sub(r"\1 ", address or "")
+    a = re.sub(r"(?<=[^\W\d_])(?=\d{5}(?!\d))", " ", a)
+    a = re.sub(r"(?<!\d)(\d{5})(?=[^\W\d_])", r"\1 ", a)
+    a = re.sub(r"\s*,\s*(?:,\s*)*", ", ", a)
+    a = " ".join(a.split()).strip(" ,;:-")
+
+    def city(m: re.Match) -> str:
+        words = m.group(2).split(" ")
+        return m.group(1) + " ".join(w if (k and _plain(w) in _SMALL_WORDS) else w[:1].upper() + w[1:]
+                                     for k, w in enumerate(words))
+
+    return re.sub(r"(\b\d{5} )([^\W\d_][^,()]*)", city, a)
+
+
+_COMPLEMENT_WORDS = {"bat", "batiment", "bât", "bâtiment", "etage", "étage", "code", "digicode", "porte", "apt", "appt",
+                     "appart", "appartement", "esc", "escalier", "interphone", "entree", "entrée", "residence",
+                     "résidence", "chez", "sonner", "sonnette", "portail", "cour", "rdc", "gauche", "droite", "fond"}
+
+
+def looks_like_complement(line: str) -> bool:
+    """« Bât B code 1234 », « 3e étage porte gauche », « chez Dupont » : la suite d'une adresse."""
+    words = set(re.split(r"[\s,.;:/]+", line.lower()))
+    return bool(words & _COMPLEMENT_WORDS) or bool(re.search(r"\b\d{1,2}\s?(?:e|er|ème|eme)\b", line, re.I))
+
+
+def split_trailing_address(line: str, catalog) -> tuple[str, str] | None:
+    """« 1 US 50€ 27 rue X 75016 Paris » (la vente puis l'adresse) → (« 27 rue X 75016 Paris », « 1 US 50€ »)."""
+    pay, rest = split_payment(line)
+    tokens = rest.split()
+    for i in range(2, len(tokens)):
+        if not re.fullmatch(_PRICE_END, tokens[i - 1], re.I) and tokens[i - 1].lower() not in ("€", "e", "eur", "euro", "euros"):
+            continue
+        head, tail = " ".join(tokens[:i]), " ".join(tokens[i:])
+        items = read_sale(head, catalog)
+        if (items and all(_whole_name(it["name"], catalog) for it in items) and looks_like_address(tail)
+                and not read_sale(tail, catalog)):
+            return tail, ("virement " if pay == "virement" else "") + head
+    return None
+
+
+def split_sales(line: str) -> list[str]:
+    """« 27 rue X 1 US 50€ 12 rue Y 2 DIV 60€ » (plusieurs ventes collées sur une ligne) → une par vente : coupé
+    après chaque « € » suivi d'une autre vente (qui finit elle aussi par un prix)."""
+    parts = re.split(r"(?<=€)\s+(?=\S)", line)
+    if len(parts) < 2:
+        return [line]
+    out = [parts[0]]
+    for part in parts[1:]:
+        if (re.search(rf"{_PRICE_END}$", part, re.I) and re.search(r"[^\W\d_]", part)
+                and not part.startswith("+") and not out[-1].endswith("+")):
+            out.append(part)
+        else:
+            out[-1] = f"{out[-1]} {part}"
+    return out
 
 
 def split_inline_address(line: str, catalog, names: list[str], users: list[dict]) -> tuple[str, str] | None:
@@ -343,12 +465,37 @@ def parse(text: str, catalog, names: list[str], users: list[dict], start: str | 
             unused_count[0] += 1
         pending = None
 
+    def livreur_prefix(line: str) -> tuple[str, dict | None, str] | None:
+        """« Livreur A 27 rue X 1 US 50 » : le nom exact d'un livreur en tête de ligne, puis le reste."""
+        tokens = line.split()
+        exact = {_key(x): x for x in list(names) + [u.get("display_name") or "" for u in users] if x}
+        for k in range(min(4, len(tokens) - 1), 0, -1):
+            head = " ".join(tokens[:k]).rstrip(":")
+            if _key(head) in exact:
+                name, user = resolve_livreur(head, names, users)
+                if name:
+                    return name, user, " ".join(tokens[k:]).lstrip(": ")
+        return None
+
     def step(n: int, raw: str) -> None:
         nonlocal current, pending, held_by
         line = raw.strip()
         if not line or line.lower().startswith("/vente"):
             return
-        expense, line = split_expense(unwrap(line))
+        found = livreur_prefix(line) if not resolve_livreur(line, names, users)[0] else None
+        if found and found[2]:                           # « Livreur A 27 rue X 75016 1 US 50 »
+            unused()
+            name, user, line = found
+            current = next((b for b in out.blocks if b.livreur == name), None) or Block(name, user)
+            if current not in out.blocks:
+                out.blocks.append(current)
+        segments = split_sales(unwrap(line))
+        if len(segments) > 1:                            # plusieurs ventes collées sur une ligne
+            for seg in segments:
+                step(n, seg)
+            return
+        expense, line = split_expense(segments[0])
+        line = tidy(line)                                # « 1 US à 50€ » → « 1 US 50€ » (pas « charge = 20 »)
         if expense is not None:
             if "bad" in expense:
                 out.errors.append(f"ligne {n} : « {expense['bad']} » — montant à 0")
@@ -381,7 +528,8 @@ def parse(text: str, catalog, names: list[str], users: list[dict], start: str | 
                 pending, held_by = (n, f"{' '.join(sale.split())} ({client})", n), current.livreur
                 return
         if address is None and current is not None:
-            inline = split_inline_address(sale, catalog, names, users)   # « 12 rue X 75011 2 US 60 »
+            inline = (split_inline_address(sale, catalog, names, users)   # « 12 rue X 75011 2 US 60 »
+                      or split_trailing_address(sale, catalog))           # « 2 US 60 12 rue X 75011 »
             if inline:
                 address, sale = inline
         if (address is None and current is not None and looks_like_address(sale)
@@ -392,6 +540,10 @@ def parse(text: str, catalog, names: list[str], users: list[dict], start: str | 
         if address is None and pending and read_sale(split_payment(sale)[1], catalog):
             address = pending[1]
             pending = None
+        if (address is None and pending and current is not None and looks_like_complement(sale)
+                and not read_sale(split_payment(sale)[1], catalog) and not resolve_livreur(sale, names, users)[0]):
+            pending = (pending[0], f"{pending[1]}, {' '.join(sale.split())}", n)   # « Bât B code 1234 »
+            return
         pay, rest = split_payment(sale)
         items = read_sale(rest, catalog)
         if items:
@@ -410,7 +562,7 @@ def parse(text: str, catalog, names: list[str], users: list[dict], start: str | 
                     out.errors.append(f"ligne {n} : quantité à 0")
                 else:
                     ready.append({"pay": pay or DEFAULT_PAY, "q": item["q"], "p": product, "x": item["x"],
-                                  **({"a": address[:MAX_ADDRESS]} if address else {}),
+                                  **({"a": clean_address(address)[:MAX_ADDRESS]} if address else {}),
                                   **({"inc": True} if item.get("inc") else {})})
             if len(out.errors) == before:
                 current.lines.extend(ready)

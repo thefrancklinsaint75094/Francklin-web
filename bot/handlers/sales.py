@@ -35,13 +35,19 @@ async def ventes(update: Update, context) -> None:
         await messaging.reply(update, texts.NOT_FOR_YOU)
         return
     first, _, body = (update.message.text or "").partition("\n")
-    arg = " ".join(first.split()[1:])
+    words = first.split()[1:]
+    arg = " ".join(words)
     night = None
     if arg:
+        # « /ventes jeudi », ou « /ventes jeudi Livreur A … » (le récap commence sur la même ligne)
         night = sales.target_night(arg, _current_night())
         if night is None:
-            await messaging.reply(update, texts.sales_bad_day(arg))
-            return
+            night = sales.target_night(words[0], _current_night())
+            rest = " ".join(words[1:] if night else words)
+            if night is None and len(words) == 1:
+                await messaging.reply(update, texts.sales_bad_day(arg))
+                return
+            body = f"{rest}\n{body}" if rest else body
     payload = {"night": night.isoformat()} if night else {}
     if body.strip():
         await _process(update, user, body, payload)
