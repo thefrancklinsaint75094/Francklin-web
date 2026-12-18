@@ -2659,6 +2659,13 @@ async def test_sales_for_an_earlier_night(h, monkeypatch):
     await h.press_data(DISPATCH, h.tg.last(DISPATCH), "sl_ok")
     assert sent[-1]["onglet"] == tab
 
+    # Le jour et le livreur sur la même ligne que la commande, adresse mal tapée, « à » devant le prix.
+    await h.text(DISPATCH, "/ventes lundi Livreur 1\n27rue de la paix75002paris\n1 US à 30€")
+    preview = h.tg.last(DISPATCH)
+    assert f"onglet {label}</b>" in preview.text
+    await h.press_data(DISPATCH, preview, "sl_ok")
+    assert (sent[-1]["onglet"], sent[-1]["livreur"], sent[-1]["adresse"]) == ("Lundi", "Livreur 1", "27 rue de la paix 75002 Paris")
+
 
 async def test_sales_recap_with_charges_and_paye(h, monkeypatch, test_config):
     """/ventes : « charge = 20 essence » / « paye = 100 » → dépenses du livreur du bloc, écrites dans la zone

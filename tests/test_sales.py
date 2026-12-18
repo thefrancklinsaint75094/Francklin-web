@@ -117,9 +117,10 @@ def test_parse_address_and_sale_on_one_line_without_colon():
                                    {"pay": "especes", "q": 1, "p": "DIV", "x": 30.0, "a": "Bât 2 rue X"},
                                    {"pay": "especes", "q": 1, "p": "US", "x": 50.0, "a": "Nanterre"},
                                    {"pay": "especes", "q": 2, "p": "US", "x": 60.0}]
-    # « Livreur A 2 US 60 » sans « : » : pas une adresse (le nom du livreur n'est jamais pris pour une adresse).
+    # « Livreur B 2 US 60 » sans « : » : le nom du livreur n'est jamais pris pour une adresse ; c'est sa vente.
     out = sales.parse("Livreur A\nLivreur B 2 US 60", CAT, NAMES, USERS)
-    assert out.errors and not any(line.get("a") == "Livreur B" for b in out.blocks for line in b.lines)
+    assert out.errors == [] and [(b.livreur, b.lines) for b in out.blocks] == [
+        ("Livreur B", [{"pay": "especes", "q": 2, "p": "US", "x": 60.0}])]
 
 
 def test_parse_client_name_before_the_address():
@@ -286,3 +287,52 @@ def test_ravi_app_round_and_restock():
     assert [(a["product"], a["buy"], a["empty"]) for a in out["alerts"]] == [("DIV", 10, True), ("US", 8, False)]
     assert out["cost"] == 8 * 15.0
     assert web_ravi.restock(totals, None)["cost"] is None
+
+
+def test_parse_forgives_the_usual_typing():
+    """L'exploitant : « je passe mon temps à rectifier les adresses, mettre des espaces, revenir à la ligne,
+    supprimer le "à" devant le prix pour que le tableau le comprenne ». Tout ça est lu tel quel."""
+    cat = Catalog([{"id": 1, "name": "US", "aliases": []}, {"id": 2, "name": "DIV", "aliases": []},
+                   {"id": 3, "name": "Black Label", "aliases": []}])
+
+    def one(line: str):
+        out = sales.parse("Livreur A\n27 rue de la république 75016 paris\n" + line, cat, NAMES, USERS)
+        assert out.errors == [], (line, out.errors)
+        return [(x["q"], x["p"], x["x"]) for x in out.blocks[0].lines]
+
+    for line in ("1 US à 50€", "1 US a 50", "1 US pour 50€", "1 US : 50€", "1 US = 50", "1 US au prix de 50",
+                 "1 US 50 balles", "1 US,50€", "1US 50€", "1 US50€", "un US 50", "x1 US 50", "US x1 50€", "US 50€"):
+        assert one(line) == [(1, "US", 50.0)]
+    assert one("1 Black Label à 50€") == [(1, "Black Label", 50.0)]
+    assert one("2 US à 50€ + 1 DIV à 30€") == [(2, "US", 50.0), (1, "DIV", 30.0)]
+    assert one("CB 1 US à 50€") == [(1, "US", 50.0)]
+
+    def addr(text: str) -> list:
+        out = sales.parse("Livreur A\n" + text, cat, NAMES, USERS)
+        assert out.errors == [], (text, out.errors)
+        return [(x["q"], x["p"], x.get("a")) for b in out.blocks for x in b.lines]
+
+    # espaces oubliés, ville en minuscules : l'adresse arrive propre dans le tableau
+    assert addr("27rue de la république75016paris\n1 US 50") == [(1, "US", "27 rue de la république 75016 Paris")]
+    # la vente puis l'adresse, sur la même ligne
+    assert addr("1 US 50€ 27 rue de la république 75016 paris") == [(1, "US", "27 rue de la république 75016 Paris")]
+    # le livreur, l'adresse et la vente sur une seule ligne
+    assert addr("Livreur B 27 rue X 75016 1 US 50€") == [(1, "US", "27 rue X 75016")]
+    # plusieurs ventes collées sur une ligne
+    assert addr("27 rue X 75016 1 US 50€ 12 rue Y 75011 2 DIV 60€") == [(1, "US", "27 rue X 75016"),
+                                                                       (2, "DIV", "12 rue Y 75011")]
+    # complément d'adresse sur sa propre ligne
+    assert addr("27 rue X 75016\nBât B code 1234\n3e étage\n1 US 50") == [(1, "US", "27 rue X 75016, Bât B code 1234, 3e étage")]
+    # une ligne de charge garde son « = »
+    out = sales.parse("Livreur A\ncharge = 20 essence\n1 US à 50€", cat, NAMES, USERS)
+    assert out.errors == [] and out.blocks[0].expenses == [{"k": "charges", "x": 20.0, "m": "essence"}]
+    # un vrai inconnu reste signalé
+    out = sales.parse("Livreur A\n27 rue X 75016\n1 KT à 50€", cat, NAMES, USERS)
+    assert out.errors == ["ligne 3 : produit inconnu « KT »"]
+
+
+def test_clean_address():
+    assert sales.clean_address("27rue de la république75016paris") == "27 rue de la république 75016 Paris"
+    assert sales.clean_address(" 8 av. Foch ,, 94000 créteil , ") == "8 av. Foch, 94000 Créteil"
+    assert sales.clean_address("3 allée X 94360 bry sur marne") == "3 allée X 94360 Bry sur Marne"
+    assert sales.clean_address("27 rue X 94360 (Karim)") == "27 rue X 94360 (Karim)"
