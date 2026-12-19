@@ -141,7 +141,8 @@ def restock_row(restock: dict, users: dict[str, dict]) -> dict:
     return {
         "type": "recharge",
         "numero": restock["id"],
-        "onglet": day_tab(restock["created_at"]),
+        "onglet": JOURS[date.fromisoformat(str(restock["night"])[:10]).weekday()] if restock.get("night")
+        else day_tab(restock["created_at"]),
         "heure": at.strftime("%H:%M"),
         "livreur": livreur.get("display_name") or restock.get("livreur_name") or "",
         "livreur_nom": livreur.get("real_name") or "",

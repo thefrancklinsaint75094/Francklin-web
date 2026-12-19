@@ -91,7 +91,7 @@ async def today_moves() -> dict[str, dict[str, float]]:
             add(r.get("livreur_id"), r.get("livreur_name"), "jour_especes", r.get("price"))
     for e in await db.list_expenses_for_night(night, start, end):
         add(e.get("livreur_id"), e.get("livreur_name"), "jour_depenses", e.get("amount"))
-    for r in await db.list_restocks_between(start, end):
+    for r in await db.list_restocks_for_night(night, start, end):
         add(r.get("livreur_id"), r.get("livreur_name"), "jour_remis", r.get("cash"))
         if r.get("kind") == "swipe":                     # le cash passe à celui qui reçoit
             add(r.get("to_livreur_id"), r.get("to_livreur_name"), "jour_recu", r.get("cash"))

@@ -517,6 +517,10 @@ async def list_expenses_for_night(night: date, start: datetime, end: datetime) -
     return await _for_night("expenses", night, start, end)
 
 
+async def list_restocks_for_night(night: date, start: datetime, end: datetime) -> list[dict]:
+    return await _for_night("restocks", night, start, end)
+
+
 # ---------------------------------------------------------------- argent du ravitailleur
 
 async def create_ravi_move(fields: dict) -> dict | None:

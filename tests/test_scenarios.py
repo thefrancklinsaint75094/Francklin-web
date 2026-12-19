@@ -2504,6 +2504,79 @@ async def test_ravi_text_restock(h, monkeypatch):
         l2["id"], "Box 2", r1["id"], "Ravitailleur 1")
 
 
+async def test_ravi_for_an_earlier_night(h, monkeypatch):
+    """L'exploitant : « rajoute /ravi jeudi, il y a ça pour /ventes et pas pour /ravi ». Le rechargement saisi en
+    retard va dans l'onglet de la nuit choisie, et la nuit est gardée en base (/synchro, bilan de la nuit)."""
+    import asyncio
+
+    from bot.handlers.sales import _current_night, _tab_label
+    from bot.services import sales as sales_svc
+    from bot.services import sheets
+
+    monkeypatch.setenv("GOOGLE_SHEETS_WEBHOOK_URL", "https://script.google.com/macros/s/x/exec")
+    monkeypatch.setenv("GOOGLE_SHEETS_SECRET", "s")
+    sent = []
+
+    async def fake_send(rows, client=None):
+        sent.extend(rows)
+        return len(rows)
+
+    monkeypatch.setattr(sheets, "send_rows", fake_send)
+    await db.create_product("US", "us", [])
+    await setup_network(h)
+    await register(h, R1, "ravitailleur", "Sam")
+    current = _current_night()
+    thursday = sales_svc.target_night("jeudi", current)
+    yesterday = current - timedelta(days=1)
+
+    async def last_restock():
+        await asyncio.gather(*list(sheets._tasks))
+        return (await db._t("restocks").select("*").order("id", desc=True).limit(1).execute()).data[0]
+
+    # Le ravitailleur : « /ravi jeudi » et le texte dans le même message.
+    await h.text(R1, "/ravi jeudi\nLivreur 1\nBox 1\n2 US")
+    preview = h.tg.last(R1)
+    if thursday != current:
+        assert f"Rechargement — Ravitailleur 1 — onglet {_tab_label(thursday)}</b>" in preview.text
+    await h.press_data(R1, preview, "rv_ok")
+    row = await last_restock()
+    assert row["night"] == thursday.isoformat() and sent[-1]["onglet"] == "Jeudi"
+    assert sheets.restock_row(row, {})["onglet"] == "Jeudi"                 # /synchro : même onglet
+
+    # Le dispatch : « /ravi 1 hier » puis le texte ; « /ravi hier 1 » marche aussi.
+    for cmd in ("/ravi 1 hier", "/ravi hier 1"):
+        await h.text(DISPATCH, cmd)
+        assert f"onglet {_tab_label(yesterday)}</b> — envoie-le ici" in h.tg.last(DISPATCH).text
+        await h.text(DISPATCH, "Livreur 2\nBox 2\n1 US")
+        await h.press_data(DISPATCH, h.tg.last(DISPATCH), "rv_ok")
+        assert (await last_restock())["night"] == yesterday.isoformat()
+
+    # « /ravi jeudi » sans ravitailleur (dispatch) : le bot le demande, la nuit est gardée.
+    await h.text(DISPATCH, "/ravi jeudi\nLivreur 1\nBox 1\n3 US")
+    ask = h.tg.last(DISPATCH)
+    assert ask.text == texts.RAVI_ASK_WHO
+    await h.press(DISPATCH, ask, "rvf:r:0")
+    await h.press_data(DISPATCH, h.tg.last(DISPATCH), "rv_ok")
+    assert (await last_restock())["night"] == thursday.isoformat()
+
+    # Tout sur la ligne de la commande, mal tapé : « /ravi jeudi Livreur 1 box1 2US cash 50 ».
+    await h.text(R1, "/ravi jeudi Livreur 1 box1 2US cash 50")
+    await h.press_data(R1, h.tg.last(R1), "rv_ok")
+    row = await last_restock()
+    assert (row["night"], row["livreur_name"], row["cash"]) == (thursday.isoformat(), "Livreur 1", 50)
+    await h.text(DISPATCH, "/ravi 1 Livreur 2 box 2 1 US")                # sans jour, ravitailleur devant
+    await h.press_data(DISPATCH, h.tg.last(DISPATCH), "rv_ok")
+    row = await last_restock()
+    assert (row["night"], row["livreur_name"], row["ravitailleur_name"]) == (None, "Livreur 2", "Ravitailleur 1")
+
+    # Sans jour : la nuit en cours (rien en base) ; un mot inconnu est signalé.
+    await h.text(DISPATCH, "/ravi 1\nLivreur 1\nBox 1\n1 US")
+    await h.press_data(DISPATCH, h.tg.last(DISPATCH), "rv_ok")
+    assert (await last_restock())["night"] is None
+    await h.text(DISPATCH, "/ravi 7 jeudi")
+    assert h.tg.last(DISPATCH).text == texts.ravi_unknown("7")
+
+
 async def test_swipe_between_livreurs(h, monkeypatch):
     """/swipe : transfert d'un livreur à un autre (produits ou « tout ») → aperçu (alerte si le stock ne
     suffit pas), ✅, un rechargement « swipe » écrit en une ligne, livreurs et dispatch prévenus."""
@@ -3888,6 +3961,18 @@ async def test_webapp_does_everything(h, monkeypatch, test_config):
         assert [(x["kind"], x["livreur_id"], float(x["cash"]), x["by_user_id"]) for x in rows] == [
             ("load", l1["id"], 50.0, r1["id"]), ("cash", l2["id"], 30.0, r1["id"])]
         assert (await act(DISPATCH, type="ravi_prepare", ravi="Inconnu", text="Livreur 1\ncash 5"))["ok"] is False
+        # Une nuit passée choisie dans l'appli (comme « /ravi jeudi ») ; une date hors des 7 nuits est ignorée.
+        from bot.handlers.sales import _current_night, _tab_label
+        nights = (await web.section("forms", await db.get_user_by_tg(DISPATCH)))["nights"]
+        assert len(nights) == 7 and nights[0]["value"] == _current_night().isoformat()
+        before = (_current_night() - timedelta(days=2)).isoformat()
+        r = await act(DISPATCH, type="ravi_prepare", ravi="Ravitailleur 1", text="Livreur 2\ncash 10", night=before)
+        assert r["ok"] and f"onglet {_tab_label(_current_night() - timedelta(days=2))}" in r["html"]
+        await act(DISPATCH, type="ravi_commit", ravi="Ravitailleur 1", text="Livreur 2\ncash 10", night=before)
+        await act(DISPATCH, type="ravi_commit", ravi="Ravitailleur 1", text="Livreur 2\ncash 10", night="2001-01-01")
+        rows = (await db._t("restocks").select("*").order("id").execute()).data
+        assert [x["night"] for x in rows[-2:]] == [before, None]
+        await db._t("restocks").delete().in_("id", [x["id"] for x in rows[-2:]]).execute()
         r = await act(DISPATCH, type="swipe_commit", text="Livreur 1 > Livreur 2\n2 DIV")
         assert r["ok"] and len((await db._t("restocks").select("*").eq("kind", "swipe").execute()).data) == 1
         r = await act(DISPATCH, type="expense", livreur="Livreur 2", kind="paye", amount="40", motif="avance")
