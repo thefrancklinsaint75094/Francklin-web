@@ -516,6 +516,26 @@ async def _edit(context, admin: dict, kind: str, body: dict, course: dict | None
     return {"ok": True, "message": f"#{course['id']} modifiée : {updated['products']} — {texts.eur(updated['price'])}"}
 
 
+
+def nights() -> list[dict]:
+    """Les 7 dernières nuits, pour saisir en retard depuis l'appli (comme « /ventes jeudi », « /ravi jeudi »)."""
+    from datetime import timedelta
+
+    from bot.handlers.sales import _current_night, _tab_label
+    from bot.timeutil import night_label
+
+    now = _current_night()
+    return [{"value": (now - timedelta(days=k)).isoformat(),
+             "label": f"Cette nuit ({_tab_label(now)})" if k == 0
+             else f"{_tab_label(now - timedelta(days=k)).split(' — ')[0]} — nuit du {night_label(now - timedelta(days=k))}"}
+            for k in range(7)]
+
+
+def _night_arg(body: dict) -> str | None:
+    """La nuit choisie dans l'appli, si c'est une des 7 dernières (sinon : la nuit en cours)."""
+    value = str(body.get("night") or "")
+    return value if value in {n["value"] for n in nights()} else None
+
 async def _text_form(context, admin: dict, kind: str, body: dict) -> dict:
     """Rechargement (/ravi), swipe et récap de ventes : même texte et même lecture que dans le chat ;
     *_prepare montre le récap, *_commit relit le texte et enregistre."""
@@ -524,6 +544,7 @@ async def _text_form(context, admin: dict, kind: str, body: dict) -> dict:
 
     text = str(body.get("text") or "")[:6000]
     what, step = kind.split("_")
+    night = _night_arg(body)
     if what in ("ravi", "swipe") and admin["role"] not in ("dispatch", "franchise", "ravitailleur"):
         return {"ok": False, "message": texts.NOT_FOR_YOU}
     if what == "ravi":
@@ -536,12 +557,13 @@ async def _text_form(context, admin: dict, kind: str, body: dict) -> dict:
             return {"ok": False, "html": texts.ravi_errors(errors) if errors else "Écris au moins un produit ou du cash."}
         if ravi_text.missing(blocks):
             return {"ok": False, "message": "Choisis le livreur et le box."}
+        tab = restock_text._tab({"night": night})
         if step == "prepare":
-            return {"ok": True, "html": texts.ravi_preview(ravi, blocks, warnings)}
+            return {"ok": True, "html": texts.ravi_preview(ravi, blocks, warnings, tab)}
         users = await db.list_users(role="ravitailleur", status="active")
         _, ravi_user = ravi_text.resolve_ravitailleur(ravi, [ravi], users)
         done = await restock_text.commit(context, admin, {"ravi": ravi, "ravi_id": ravi_user["id"] if ravi_user else None,
-                                                          "blocks": blocks})
+                                                          "blocks": blocks, **({"night": night} if night else {})})
         return {"ok": True, "html": done}
     if what == "swipe":
         errors, blocks, warnings = await swipe.prepare(text)
@@ -552,7 +574,7 @@ async def _text_form(context, admin: dict, kind: str, body: dict) -> dict:
         return {"ok": True, "html": await swipe.commit(context, admin, blocks)}
     if not common.is_admin(admin):
         return {"ok": False, "message": texts.NOT_FOR_YOU}
-    errors, ready = await sales.prepare(text, body.get("night") or None)
+    errors, ready = await sales.prepare(text, night)
     if errors or ready is None:
         return {"ok": False, "html": texts.sales_errors(errors) if errors else texts.SALES_EMPTY}
     if step == "prepare":
@@ -860,7 +882,7 @@ async def section(name: str, viewer: dict, body: dict | None = None) -> dict:
         return {"ok": True, "livreurs": await restock_text._livreur_names(),
                 "ravitailleurs": await restock_text._ravitailleurs(), "boxes": list(config.get().boxes),
                 "products": [p["name"] for p in await db.list_products()],
-                "can_order": common.can_order(viewer), "dispatch": common.is_dispatch(viewer)}
+                "can_order": common.can_order(viewer), "dispatch": common.is_dispatch(viewer), "nights": nights()}
     if name == "compta":
         if not common.is_dispatch(viewer):
             return {"ok": False, "error": texts.DISPATCH_ONLY}

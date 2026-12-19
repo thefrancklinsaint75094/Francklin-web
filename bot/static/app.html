@@ -1715,6 +1715,16 @@ async function twoStep(kind, title, build) {
     el("button", { class: "btn full", onclick: closeSheet }, "Annuler"));
 }
 
+// Nuit de la saisie : cette nuit par défaut, ou une des 6 d'avant (comme « /ravi jeudi », « /ventes jeudi »).
+function nightPick(f) {
+  const nights = f.nights || [];
+  if (!nights.some((n) => n.value === S.night)) S.night = nights.length ? nights[0].value : "";
+  const s = select(nights, S.night);
+  s.addEventListener("change", () => { S.night = s.value; tap(); });
+  return nights.length ? field("Nuit (onglet du tableau)", s) : null;
+}
+const nightArg = () => (S.night ? { night: S.night } : {});
+
 // Rechargement (charger / reprendre / cash récupéré).
 async function restockForm(cashOnly, preset) {
   const p = preset || {};
@@ -1733,7 +1743,7 @@ async function restockForm(cashOnly, preset) {
   if (p.cash) cash.value = p.cash;
   const title = cashOnly ? "💶 Cash récupéré" : "🔄 Rechargement";
   openSheet(el("h3", {}, title), el("p", {}, cashOnly ? "Le cash que le ravitailleur récupère chez le livreur." : "Ce que le ravitailleur charge au livreur (ou lui reprend), et le cash récupéré."),
-    field("Ravitailleur", ravi), field("Livreur", lv),
+    field("Ravitailleur", ravi), field("Livreur", lv), nightPick(f),
     cashOnly ? null : field("Box", box), cashOnly ? null : el("div", { class: "field" }, toggle),
     cashOnly ? null : items.node, field("Cash récupéré (€)", cash),
     el("button", { class: "btn main full", onclick: () => twoStep("ravi", title, () => {
@@ -1743,7 +1753,7 @@ async function restockForm(cashOnly, preset) {
       if (its.length) { lines.push(/^box/i.test(box.value) ? box.value : "Box " + box.value); its.forEach((i) => lines.push(`${mode === "-" ? "-" : ""}${i.q} ${i.p}`)); }
       if (parseFloat(cash.value) > 0) lines.push("cash " + cash.value);
       if (lines.length === 1) { toast(cashOnly ? "Indique le montant." : "Ajoute un produit ou du cash."); return null; }
-      return { ravi: ravi.value, text: lines.join("\n") };
+      return { ravi: ravi.value, text: lines.join("\n"), ...nightArg() };
     }) }, "Voir le récap"));
 }
 
@@ -1798,7 +1808,7 @@ async function salesForm(todo) {
   openSheet(el("h3", {}, fixing ? "✏️ Lignes à corriger" : "🧮 Récap de ventes"),
     fixing ? el("p", {}, "Les bonnes lignes sont ajoutées. Corrige celles-ci (✅ / ❌ en direct), puis « Voir le récap ».") : null,
     fixing ? null : toggleOf([["form", "📝 Formulaire"], ["paste", "📋 Coller une liste"]], mode, (k) => { mode = k; draw(); }),
-    body);
+    nightPick(f), body);
   draw();
 }
 
@@ -1875,7 +1885,7 @@ function salesGuided(f) {
     list, el("button", { class: "btn full", onclick: () => { tap(); addSale(); } }, "➕ Une vente"),
     extra, el("button", { class: "btn full", onclick: () => { tap(); addSpent(); } }, "🧾 Une charge / paye"),
     sum,
-    el("button", { class: "btn main full", onclick: () => twoStep("sales", "🧮 Récap de ventes", build) }, "Voir le récap"));
+    el("button", { class: "btn main full", onclick: () => twoStep("sales", "🧮 Récap de ventes", () => { const t = build(); return t === null ? null : { text: t, ...nightArg() }; }) }, "Voir le récap"));
 }
 
 // Mode « coller ma liste » : chaque ligne passe au ✅ ou au ❌ (avec la raison) pendant la frappe.
@@ -1904,7 +1914,7 @@ function salesPaste(initial) {
   if (input.value.trim()) run();
   setTimeout(() => input.focus(), 250);
   return el("div", { style: "margin-top:10px" }, input, out,
-    el("button", { class: "btn main full", onclick: () => twoStep("sales", "🧮 Récap de ventes", () => input.value.trim() ? input.value : null) }, "Voir le récap"));
+    el("button", { class: "btn main full", onclick: () => twoStep("sales", "🧮 Récap de ventes", () => input.value.trim() ? { text: input.value, ...nightArg() } : null) }, "Voir le récap"));
 }
 
 // Résultats lus dans le chat (débrief, synchro, récap, fin de service) : affichés ici.

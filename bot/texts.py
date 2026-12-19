@@ -1832,11 +1832,16 @@ RAVI_CANCELLED = "Rechargement annulé : rien n'a été enregistré."
 
 
 def ravi_unknown(arg: str) -> str:
-    return f"Ravitailleur inconnu « {esc(arg)} ». Écris /ravi 1 ou /ravi 2."
+    return (f"Ravitailleur inconnu « {esc(arg)} ». Écris /ravi 1 ou /ravi 2 ; pour une nuit passée, ajoute le "
+            "jour : /ravi jeudi, /ravi 1 jeudi ou /ravi hier.")
 
 
-def ravi_help(ravi: str) -> str:
-    return (f"📦 <b>Rechargement — {esc(ravi)}</b> — envoie-le ici, un bloc par livreur :\n\n"
+def _ravi_title(ravi: str, tab: str | None) -> str:
+    return f"{esc(ravi)} — onglet {esc(tab)}" if tab else esc(ravi)
+
+
+def ravi_help(ravi: str, tab: str | None = None) -> str:
+    return (f"📦 <b>Rechargement — {_ravi_title(ravi, tab)}</b> — envoie-le ici, un bloc par livreur :\n\n"
             "<code>Livreur A\n"
             "Box 1\n"
             "12 DIV\n"
@@ -1886,15 +1891,15 @@ def ravi_ask_box(block: dict) -> str:
     return f"📦 Tu n'as pas écrit le box : <b>quel box pour {esc(block['livreur'])} ?</b>\n{_ravi_what(block)}"
 
 
-def ravi_preview(ravi: str, blocks: list[dict], warnings: list[str] | None = None) -> str:
-    lines = [f"📦 <b>Rechargement — {esc(ravi)}</b>"] + _ravi_blocks(blocks)
+def ravi_preview(ravi: str, blocks: list[dict], warnings: list[str] | None = None, tab: str | None = None) -> str:
+    lines = [f"📦 <b>Rechargement — {_ravi_title(ravi, tab)}</b>"] + _ravi_blocks(blocks)
     if warnings:
         lines += [""] + [f"⚠️ {esc(w)}" for w in warnings[:10]]
     return "\n".join(lines + ["", "Tout est bon ?"])
 
 
-def ravi_done(ravi: str, blocks: list[dict], count: int) -> str:
-    return "\n".join([f"✅ <b>Rechargement enregistré — {esc(ravi)}</b>"] + _ravi_blocks(blocks)
+def ravi_done(ravi: str, blocks: list[dict], count: int, tab: str | None = None) -> str:
+    return "\n".join([f"✅ <b>Rechargement enregistré — {_ravi_title(ravi, tab)}</b>"] + _ravi_blocks(blocks)
                      + ["", f"{plural(count, 'ligne')} envoyée{'s' if count > 1 else ''} au tableau Rechargement ; "
                             "les livreurs sont prévenus."])
 

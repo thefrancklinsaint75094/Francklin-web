@@ -131,6 +131,7 @@ create table restocks (
   cash        numeric(8,2) not null default 0,        -- cash récupéré auprès du livreur
   to_livreur_id uuid references users(id),            -- swipe : livreur qui reçoit (livreur_id donne)
   to_livreur_name text,                               -- swipe : son nom dans la feuille (colonne T)
+  night       date,                                   -- /ravi jeudi : nuit choisie ; vide : celle de created_at
   created_at  timestamptz not null default now()
 );
 

@@ -52,7 +52,7 @@ async def build_debrief(night: date) -> str:
     cancelled = await db.list_closed_between("cancelled", start, end)
     on_site = await db.list_closed_between("cancelled_on_site", start, end)
     expenses = await db.list_expenses_between(start, end)
-    restocks = await db.list_restocks_between(start, end)
+    restocks = await db.list_restocks_for_night(night, start, end)
     swipes = [r for r in restocks if r["kind"] == "swipe"]
     restocks = [r for r in restocks if r["kind"] != "swipe"]
     still_open = len(await db.list_courses_by_status("pending")) + len(await db.list_courses_by_status("assigned"))

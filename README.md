@@ -209,7 +209,9 @@ cash 300
 ```
 
 `/ravi 1` ou `/ravi 2` : le ravitailleur (Ravitailleur 1 / 2, écrit en colonne T du tableau) ; un ravitailleur
-peut écrire `/ravi` seul. Puis, par livreur : son nom, le box (gardé pour les livreurs suivants), une ligne
+peut écrire `/ravi` seul. **Saisi en retard** : `/ravi jeudi`, `/ravi 1 jeudi` ou `/ravi hier` (comme `/ventes
+jeudi`) → écrit dans l'onglet de cette nuit-là du tableau Rechargement ; la nuit est gardée en base (`/synchro`,
+bilan de la nuit). Puis, par livreur : son nom, le box (gardé pour les livreurs suivants), une ligne
 par produit (quantité puis produit = chargé ; avec « - » devant = repris), et « cash 300 » pour le cash
 récupéré. Aperçu, puis **✅ Enregistrer** : mêmes effets qu'un `/recharge` (livreur et dispatch prévenus,
 tableau Rechargement rempli, stock et caisse à jour). **Oubli** du ravitailleur (admin), du livreur (produits

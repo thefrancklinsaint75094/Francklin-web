@@ -944,3 +944,15 @@ simple qui respecte le mur de confidentialité (§12).
      « € »), « /ventes jeudi Livreur X » sur une ligne, complément d'adresse sur sa ligne (bât, code, étage…).
      L'adresse arrive propre dans le tableau. Ces lectures de secours ne valent que si le produit est reconnu par
      le catalogue tel qu'il est (sa reconnaissance n'est pas modifiée) ; un produit inconnu reste signalé.
+
+199. **/ravi jeudi** (l'exploitant : « rajoute la fonction pour /ravi jeudi, il y a ça pour /ventes et pas pour
+     /ravi »). `/ravi jeudi`, `/ravi 1 jeudi`, `/ravi jeudi 1`, `/ravi hier` : le rechargement saisi en retard va
+     dans l'onglet de cette nuit-là ; colonne `restocks.night` (migration 024, vide = la nuit de created_at), lue
+     par le tableau, /synchro, le bilan de la nuit et la caisse du soir. Un nom de ravitailleur qui ressemble à un
+     jour (« Sam ») reste un ravitailleur. L'exploitant a précisé ce qu'il voulait de plus, comme pour /ventes :
+     écrire sans retoucher (tout sur une ligne « Livreur A box 1 12 DIV 5 MSX cash 300 », espaces oubliés
+     « 12DIV / box1 / cash300 », « DIV 12 », « reprise 2 MSX », « 300€ cash », « récup 300 », plusieurs produits
+     par ligne ; les goûts entre parenthèses ne sont jamais coupés ; lectures de secours retenues seulement si le
+     produit est reconnu par le catalogue tel quel), le rechargement sur la ligne de la commande (« /ravi jeudi
+     Livreur A box 1 2 US »), et le choix de la nuit dans l'appli (Recharger et Récap de ventes : les 7 dernières
+     nuits ; une autre date est ignorée).
