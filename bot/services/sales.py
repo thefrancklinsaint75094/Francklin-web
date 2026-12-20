@@ -242,6 +242,18 @@ _NO_QTY_RE = re.compile(rf"^(?P<product>[^\d+].*?)\s+(?P<price>{_PRICE_END})$", 
 _GLUE_RE = re.compile(r"(?<=\d)(?=[^\W\d_])|(?<=[^\W\d_])(?=\d)")
 
 
+_BULLET_RE = re.compile(r"^\s*(?:[•·*▪►➤→✔✓☑✅❌-]+|\d{1,2}[).])\s+(?=\S)")
+
+
+def strip_marks(line: str) -> str:
+    """Émojis, coches et puces enlevés (« … 60€✅ », « • 2 US 60 », « ➡️ Livreur A ») : ils ne changent rien à la
+    vente. Le symbole € et les lettres accentuées restent."""
+    line = "".join(" " if unicodedata.category(c) in ("So", "Sk", "Cs", "Co") or c in "\u200d\ufe0f\ufe0e"
+                   else c for c in line)
+    line = _BULLET_RE.sub("", line)
+    return " ".join(line.split())
+
+
 def tidy(line: str) -> str:
     """Les façons d'écrire une vente ramenées à une seule : « 50 balles » → « 50€ », « 1 US,50€ » → « 1 US 50€ »,
     « 1 US à 50€ » / « 1 US : 50€ » → « 1 US 50€ » (le petit mot juste avant le prix de fin de ligne ou d'un
@@ -479,7 +491,7 @@ def parse(text: str, catalog, names: list[str], users: list[dict], start: str | 
 
     def step(n: int, raw: str) -> None:
         nonlocal current, pending, held_by
-        line = raw.strip()
+        line = strip_marks(raw)
         if not line or line.lower().startswith("/vente"):
             return
         found = livreur_prefix(line) if not resolve_livreur(line, names, users)[0] else None
@@ -506,6 +518,11 @@ def parse(text: str, catalog, names: list[str], users: list[dict], start: str | 
             if not line:
                 return
         address, sale = split_address(line)
+        if address and ":" in address:                   # « Karim : 27 rue X : 1 US 60 » (client : adresse : vente)
+            client, _, rest_address = address.partition(":")
+            if (rest_address.strip() and len(client.split()) <= 3 and not re.search(r"\d", client)
+                    and not resolve_livreur(client, names, users)[0]):
+                address = f"{' '.join(rest_address.split())} ({' '.join(client.split())})"
         if address and not sale:                         # « Livreur A : »
             line = sale = address
             address = None

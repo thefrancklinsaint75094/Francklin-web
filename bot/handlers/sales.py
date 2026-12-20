@@ -101,6 +101,15 @@ async def prepare(text: str, night: str | None = None, start: str | None = None)
     return [], ready
 
 
+def night_in_text(text: str) -> str | None:
+    """« /ventes samedi » collé en tête du récap (dans l'appli) → la nuit de samedi (iso), sinon None."""
+    first = (text or "").strip().split("\n", 1)[0].split()
+    if len(first) >= 2 and first[0].lower().startswith("/vente"):
+        night = sales.target_night(first[1], _current_night())
+        return night.isoformat() if night else None
+    return None
+
+
 def fix_of(error: str) -> dict:
     """Ce que l'appli peut proposer pour réparer une ligne d'un geste (au lieu de la retaper) : choisir le produit,
     le prix, le livreur, ou modifier / supprimer la ligne."""

@@ -962,3 +962,8 @@ simple qui respecte le mur de confidentialité (§12).
      Sous chaque ligne ❌ de « Coller une liste » : choisir le produit dans la liste (le mot inconnu est remplacé
      dans cette ligne seulement, rien n'est ajouté au catalogue), le prix juste en un bouton, le livreur en un
      bouton, ✏️ modifier la ligne seule, ou 🗑 la supprimer ; le reste du texte ne bouge pas et tout est revérifié.
+
+201. **Récap de ventes : les coches ✅ et les prénoms avec deux « : »** (récap réel de l'exploitant, refusé en
+     entier). Chaque ligne finissait par ✅ après le prix : émojis, coches et puces sont maintenant ignorés
+     (ventes et /ravi). « Prénom : adresse : 1 produit a 60€ » → adresse « adresse (Prénom) ». Dans l'appli,
+     « /ventes samedi » collé en tête du récap choisit la nuit.
