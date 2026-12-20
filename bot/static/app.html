@@ -229,6 +229,10 @@ select { width: 100%; font: inherit; color: var(--text); background: var(--soft)
 .chk.bad .t { color: var(--red); font-weight: 600; }
 .chk small { display: block; color: var(--red); font-weight: 400; }
 .sumup { margin-top: 10px; font-weight: 600; font-size: 14px; }
+.chk .fix { margin-top: 6px; }
+.chk .fix select { padding: 8px 10px; font-size: 14px; background: var(--card); }
+.chk .fix .chip { background: var(--card); margin: 0 6px 0 0; padding: 6px 10px; font-weight: 600; color: var(--text); }
+.chk .fix.row { display: flex; gap: 6px; }
 /* =====================================================================================================
    Habillage « Apple » : typographie, icônes, verre dépoli, ressorts et mouvements.
    Vient après tout le reste : ne change que l'apparence, jamais le fonctionnement.
@@ -1804,7 +1808,7 @@ async function salesForm(todo) {
   const fixing = typeof todo === "string";
   let mode = fixing ? "paste" : (S.salesMode || "form");
   const body = el("div", {});
-  const draw = () => { S.salesMode = mode; body.replaceChildren(mode === "form" ? salesGuided(f) : salesPaste(fixing ? todo : S.salesDraft || "")); };
+  const draw = () => { S.salesMode = mode; body.replaceChildren(mode === "form" ? salesGuided(f) : salesPaste(fixing ? todo : S.salesDraft || "", f)); };
   openSheet(el("h3", {}, fixing ? "✏️ Lignes à corriger" : "🧮 Récap de ventes"),
     fixing ? el("p", {}, "Les bonnes lignes sont ajoutées. Corrige celles-ci (✅ / ❌ en direct), puis « Voir le récap ».") : null,
     fixing ? null : toggleOf([["form", "📝 Formulaire"], ["paste", "📋 Coller une liste"]], mode, (k) => { mode = k; draw(); }),
@@ -1889,7 +1893,37 @@ function salesGuided(f) {
 }
 
 // Mode « coller ma liste » : chaque ligne passe au ✅ ou au ❌ (avec la raison) pendant la frappe.
-function salesPaste(initial) {
+// Une ligne refusée se répare d'un geste : le bon produit dans la liste, le prix juste, le livreur, ou la ligne
+// modifiée / supprimée seule (le reste du texte ne bouge pas).
+function lineFixes(x, f, edit) {
+  const out = [];
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const fx of x.fix || []) {
+    if (fx.kind === "product" && f.products && f.products.length) {
+      const s = select(f.products, "", `« ${fx.token} » → choisis le produit`);
+      s.addEventListener("change", () => { if (s.value) edit(x.n, x.text.replace(new RegExp(esc(fx.token), "i"), s.value)); });
+      out.push(el("div", { class: "fix" }, s));
+    } else if (fx.kind === "price") {
+      const lo = Math.floor(fx.value / 10) * 10, hi = Math.ceil(fx.value / 10) * 10;
+      const swap = (p) => edit(x.n, x.text.replace(new RegExp("(^|\\D)" + esc(String(fx.value)).replace("\\.", "[.,]") + "(?!\\d)"), `$1${p}`));
+      out.push(el("div", { class: "fix picks" }, el("span", { class: "muted small", style: "margin-right:6px" }, "Prix :"),
+        [lo, hi].filter((p, k, a) => p > 0 && a.indexOf(p) === k).map((p) => el("button", { class: "chip", onclick: () => swap(p) }, p + " €"))));
+    } else if ((fx.kind === "livreur" || fx.kind === "need_livreur") && f.livreurs) {
+      out.push(el("div", { class: "fix picks" }, el("span", { class: "muted small", style: "margin-right:6px" }, fx.kind === "livreur" ? "C'est :" : "Livreur :"),
+        f.livreurs.map((n) => el("button", { class: "chip", onclick: () => fx.kind === "livreur" ? edit(x.n, n) : edit(x.n, n + "\n" + x.text) }, n))));
+    }
+  }
+  const input = el("input", { value: x.text, class: "hidden", style: "margin-top:6px" });
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") edit(x.n, input.value); });
+  input.addEventListener("blur", () => { if (input.value !== x.text) edit(x.n, input.value); });
+  out.push(el("div", { class: "fix row" },
+    el("button", { class: "chip", onclick: () => { input.classList.remove("hidden"); input.focus(); } }, "✏️ Modifier"),
+    el("button", { class: "chip", style: "color:var(--red)", onclick: () => edit(x.n, null) }, "🗑 Supprimer")), input);
+  return out;
+}
+
+function salesPaste(initial, f) {
+  f = f || {};
   const input = el("textarea", { rows: "8", placeholder: "Livreur A\nKarim : 27 rue X 94360 2 produit 60\ncharge 20 essence\n\nLivreur B\n…" });
   input.value = initial || "";
   const out = el("div", {});
@@ -1908,7 +1942,16 @@ function salesPaste(initial) {
         + (r.expenses ? ` · ${r.expenses} charge${r.expenses > 1 ? "s" : ""} / paye` : "") + (bad ? ` · ❌ ${plural(bad, "erreur")}` : "")),
       el("div", { class: "card", style: "background:var(--soft); margin-top:8px" }, shown.map((x) =>
         el("div", { class: "chk " + x.state }, el("span", {}, icon[x.state]),
-          el("div", { class: "t" }, x.text, x.why.map((w) => el("small", {}, "↳ " + w)))))));
+          el("div", { class: "t" }, x.text, x.why.map((w) => el("small", {}, "↳ " + w)),
+            x.state === "bad" ? lineFixes(x, f, edit) : null)))));
+  };
+  // Réparer une ligne : remplacée (ou supprimée si null), le reste du texte ne bouge pas, puis revérifié.
+  const edit = (n, text) => {
+    tap();
+    const all = input.value.split("\n");
+    if (text === null) all.splice(n - 1, 1); else all[n - 1] = text;
+    input.value = all.join("\n");
+    run();
   };
   input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 450); });
   if (input.value.trim()) run();
