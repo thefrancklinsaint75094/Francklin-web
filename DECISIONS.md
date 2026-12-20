@@ -974,3 +974,11 @@ simple qui respecte le mur de confidentialité (§12).
      couleurs système d'iOS, fenêtres du bas à ressort qu'on ferme en les tirant, onglets qui glissent et
      cartes en cascade, message éphémère en haut. Les gros boutons restent gros (livreurs guidés pas à pas),
      rien ne bouge au rafraîchissement automatique, l'écran de sonnerie d'une course n'est pas touché.
+
+203. **Tableau Dispatch, récap du livreur (A43) : noms et quantités de la même liste** (l'exploitant : « le récap
+     en A43 est à chaque fois erroné et différent de celui de Rechargement »). Les quantités venaient de JOURS
+     (Rechargement, via IMPORT) dans l'ordre des produits du PARAMETRES du Rechargement, les noms de la colonne
+     cachée S, qui lisait le PARAMETRES du Dispatch : deux listes dont l'ordre peut différer. Avec l'accord de
+     l'exploitant, S2:S16 de chaque onglet du jour lit maintenant la ligne d'en-tête du jour dans IMPORT
+     (Lundi ligne 12, puis +9 par jour), la même que les quantités. L'argent (V à Z) était déjà juste ; le
+     récap des ventes (A42, colonne P) n'est pas touché. IMPORTRANGE garde quelques minutes de retard.
