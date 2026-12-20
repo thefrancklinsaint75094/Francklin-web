@@ -132,7 +132,7 @@ def test_parse_client_name_before_the_address():
     assert out.blocks[0].lines == [
         {"pay": "especes", "q": 1, "p": "US", "x": 60.0, "a": "27 rue Marchand Orly 94360 (Karim)"},
         {"pay": "virement", "q": 2, "p": "MSX", "x": 100.0, "a": "8 av. Foch Créteil 94000 (Sarah)"},
-        {"pay": "especes", "q": 1, "p": "DIV", "x": 30.0, "a": "Leila : 12 rue de la Paix"}]
+        {"pay": "especes", "q": 1, "p": "DIV", "x": 30.0, "a": "12 rue de la Paix (Leila)"}]
 
 
 def test_parse_several_products_and_parentheses():
@@ -347,3 +347,24 @@ def test_fix_of_tells_the_app_how_to_repair_a_line():
     assert fix_of("ligne 1 : écris d'abord le nom du livreur (ex. « Livreur A »)") == {"kind": "need_livreur"}
     assert fix_of("ligne 2 : adresse « 27 rue X » sans vente en dessous (ex. …)") == {"kind": "address"}
     assert fix_of("ligne 5 : « 2 US » — attendu : quantité, produit, prix") == {"kind": "format"}
+
+
+def test_parse_the_operators_real_recap():
+    """Un récap tel que l'exploitant l'écrit (produits remplacés) : prénom du client, deux « : », « a » devant le
+    prix, et une coche ✅ au bout de chaque ligne."""
+    cat = Catalog([{"id": 1, "name": "US", "aliases": []}, {"id": 2, "name": "DIV", "aliases": ["div d"]},
+                   {"id": 3, "name": "MSX", "aliases": []}])
+    text = ("/ventes Samedi \nLivreur A \n\nZz: 17 avenue Henri dunant 91200: 1 US a 60€✅\n\n"
+            "Genc: 6 rue Reiter à saint Maur: 1 div d a 50€✅\n\nSylvain: 11 Paul Savary brie comte Robert: 1 MSX a 50€✅\n\n"
+            "Dams : 2 rue neptune maison alfort : 3 US a 110€✅\n\nVictor : 25 Avenue Corentin Cariou 75019: 1 US  a 50€✅\n\n"
+            "48 rue du chemin Vert 75011 : 1 US a 60€✅")
+    out = sales.parse(text, cat, NAMES, USERS)
+    assert out.errors == []
+    assert [(x["q"], x["p"], x["x"], x["a"]) for x in out.blocks[0].lines] == [
+        (1, "US", 60.0, "17 avenue Henri dunant 91200 (Zz)"),
+        (1, "DIV", 50.0, "6 rue Reiter à saint Maur (Genc)"),
+        (1, "MSX", 50.0, "11 Paul Savary brie comte Robert (Sylvain)"),
+        (3, "US", 110.0, "2 rue neptune maison alfort (Dams)"),
+        (1, "US", 50.0, "25 Avenue Corentin Cariou 75019 (Victor)"),
+        (1, "US", 60.0, "48 rue du chemin Vert 75011")]
+    assert sales.strip_marks("• ➡️ Livreur A ✔️") == "Livreur A" and sales.strip_marks("1 US 60€ 👍") == "1 US 60€"

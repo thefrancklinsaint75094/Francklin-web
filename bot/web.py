@@ -574,7 +574,7 @@ async def _text_form(context, admin: dict, kind: str, body: dict) -> dict:
         return {"ok": True, "html": await swipe.commit(context, admin, blocks)}
     if not common.is_admin(admin):
         return {"ok": False, "message": texts.NOT_FOR_YOU}
-    errors, ready = await sales.prepare(text, night)
+    errors, ready = await sales.prepare(text, sales.night_in_text(text) or night)   # « /ventes samedi » collé
     if errors or ready is None:
         return {"ok": False, "html": texts.sales_errors(errors) if errors else texts.SALES_EMPTY}
     if step == "prepare":

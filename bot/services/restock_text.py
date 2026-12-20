@@ -191,7 +191,10 @@ def parse(lines: list[str], catalog, livreur_names: list[str], livreurs: list[di
     out = Parsed()
     current: Block | None = None
     box: str | None = None
-    expanded = [(n, a) for n, raw in lines if raw.strip() for a in atoms(raw.strip(), catalog, livreur_names, livreurs)]
+    from bot.services.sales import strip_marks
+
+    expanded = [(n, a) for n, raw in lines if strip_marks(raw) for a in atoms(strip_marks(raw), catalog, livreur_names,
+                                                                             livreurs)]
     for n, raw in expanded:
         line = raw.strip()
         if not line:
