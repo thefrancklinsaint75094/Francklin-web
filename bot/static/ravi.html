@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Ravitaillement</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: var(--tg-theme-secondary-bg-color, #f2f2f7);
@@ -125,16 +127,128 @@ input, textarea { width: 100%; font: inherit; font-size: 20px; color: var(--text
 .photo img { width: 74px; height: 74px; object-fit: cover; border-radius: 12px; }
 .photo label { flex: 1; text-align: center; padding: 16px 10px; border-radius: 14px; background: var(--soft); font-weight: 800; border: 2px dashed var(--line); cursor: pointer; }
 .photo input { display: none; }
+/* =====================================================================================================
+   Habillage « Apple » (comme l'appli Dispatch) : typographie, icônes, verre dépoli, ressorts, mouvements.
+   Seule l'apparence change ; les gros boutons restent gros.
+   ===================================================================================================== */
+:root {
+  --green: #34c759; --blue: #007aff; --orange: #ff9500; --red: #ff3b30; --violet: #af52de;
+  --glass: rgba(249, 249, 251, .8);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 18px rgba(0, 0, 0, .05);
+  --spring: cubic-bezier(.32, .72, 0, 1);
+  --bounce: cubic-bezier(.34, 1.56, .64, 1);
+  --font: -apple-system, "SF Pro Text", Inter, "Segoe UI", Roboto, system-ui, sans-serif;
+  --round: "SF Pro Rounded", ui-rounded, -apple-system, Inter, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --green: #30d158; --blue: #0a84ff; --orange: #ff9f0a; --red: #ff453a; --violet: #bf5af2;
+    --glass: rgba(22, 22, 24, .76); --shadow: none;
+    --line: rgba(255, 255, 255, .10); --soft: rgba(118, 118, 128, .24);
+  }
+}
+html, body { font-family: var(--font); letter-spacing: -.15px; -webkit-font-smoothing: antialiased; }
+b, .huge, .money b, .cash-due b, .stepper b, .ring-p { font-variant-numeric: tabular-nums; }
+
+/* grand titre qui se replie en barre de verre */
+.top { position: sticky; top: 0; z-index: 9; background: var(--bg); padding: 16px 18px 10px;
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  transition: background .25s, box-shadow .25s, padding .3s var(--spring); }
+.top h1 { font-size: 32px; font-weight: 800; letter-spacing: -.8px; line-height: 1.1; transition: font-size .3s var(--spring); }
+.top.compact { background: var(--glass); box-shadow: 0 .5px 0 var(--line); padding: 9px 18px; }
+.top.compact h1 { font-size: 19px; letter-spacing: -.3px; }
+.state { font-weight: 700; padding: 6px 12px; background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
+.state.on { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
+.refresh { font-weight: 600; background: var(--card); border-radius: 99px; padding: 7px 12px; box-shadow: var(--shadow); }
+
+/* cartes */
+main { padding: 0 16px; gap: 14px; }
+.card { border-radius: 22px; box-shadow: var(--shadow); }
+.card.green, .card.orange, .card.blue { border-width: 2px; }
+.card.green { box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 14%, transparent), var(--shadow); }
+.card.orange { box-shadow: 0 0 0 4px color-mix(in srgb, var(--orange) 14%, transparent), var(--shadow); }
+.card.blue { box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 14%, transparent), var(--shadow); }
+.label, .sec { text-transform: none; letter-spacing: -.2px; font-size: 15px; font-weight: 700; }
+.sec { font-size: 21px; color: var(--text); margin: 14px 4px -4px; letter-spacing: -.5px; }
+.title { letter-spacing: -.4px; }
+.huge { font-family: var(--round); font-size: 40px; letter-spacing: -1.2px; }
+.money b, .cash-due b { font-family: var(--round); }
+.step .n { background: linear-gradient(180deg, #3d9bff, var(--blue)); box-shadow: 0 4px 10px color-mix(in srgb, var(--blue) 35%, transparent); }
+
+/* gros boutons : pleins, ronds, ils s'enfoncent au toucher */
+.big { border-radius: 18px; font-weight: 800; letter-spacing: 0; transition: transform .35s var(--spring), filter .2s; }
+.big:active, .tile:active, .chip:active, .mapb:active, .stepper button:active, .refresh:active { transform: scale(.95); }
+.go { background: linear-gradient(180deg, color-mix(in srgb, var(--green) 85%, #fff), var(--green));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--green) 35%, transparent); }
+.blue-b { background: linear-gradient(180deg, color-mix(in srgb, var(--blue) 85%, #fff), var(--blue));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--blue) 35%, transparent); }
+.orange-b { background: linear-gradient(180deg, color-mix(in srgb, var(--orange) 85%, #fff), var(--orange));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--orange) 30%, transparent); }
+.red-b { background: linear-gradient(180deg, color-mix(in srgb, var(--red) 85%, #fff), var(--red)); }
+.grey { background: var(--soft); }
+.tile, .chip, .mapb, .stepper button, .refresh { transition: transform .35s var(--spring), background .2s, border-color .2s; }
+.tile { border-radius: 18px; border-width: 2px; }
+.tile.on, .chip.on { border-color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
+.mapb { background: linear-gradient(180deg, #3d9bff, var(--blue)); box-shadow: 0 4px 12px color-mix(in srgb, var(--blue) 35%, transparent); }
+.why span, .banner, .pending { color: var(--orange); }
+.why span, .banner { background: color-mix(in srgb, var(--orange) 15%, transparent); }
+.warn { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+.ok { background: color-mix(in srgb, var(--green) 13%, transparent); color: var(--green); }
+input, textarea { border: 0; background: var(--soft); border-radius: 16px; }
+input:focus, textarea:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 35%, transparent); }
+.msg.me { background: linear-gradient(180deg, #3d9bff, var(--blue)); }
+
+/* barre d'onglets en verre, icônes au trait qui se remplissent */
+.tabs { background: var(--glass); border-top: 0; box-shadow: 0 -.5px 0 var(--line);
+  -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); }
+.tabs button { font-size: 11.5px; font-weight: 600; gap: 4px; padding: 9px 0 8px; transition: transform .2s var(--spring); }
+.tabs button:active { transform: scale(.88); }
+.tabs .i { width: 30px; height: 28px; display: grid; place-items: center; font-size: 0; }
+.tabs .i svg { width: 28px; height: 28px; transition: transform .45s var(--bounce); }
+.tabs .i svg .fill { fill-opacity: 0; transition: fill-opacity .25s; }
+.tabs button.on .i svg .fill { fill-opacity: 1; }
+.tabs button.on .i svg { --icon-cut: var(--card); }
+.tabs button.pop .i svg { animation: tabpop .5s var(--bounce); }
+@keyframes tabpop { 0% { transform: scale(.7); } 55% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+/* fenêtre du bas : ressort, fond qui s'assombrit, on la ferme en la tirant */
+.sheet-bg { display: block; opacity: 0; pointer-events: none; transition: opacity .35s; background: rgba(0, 0, 0, .4); }
+.sheet-bg.open { opacity: 1; pointer-events: auto; }
+.sheet { border-radius: 26px 26px 0 0; transition: transform .5s var(--spring), visibility .5s; box-shadow: 0 -10px 40px rgba(0, 0, 0, .2); }
+.sheet.drag { transition: none; }
+.sheet .grab { width: 42px; height: 5px; background: var(--soft); margin: 6px auto 14px; }
+
+/* message éphémère : pastille de verre qui descend du haut */
+.toast { top: calc(10px + env(safe-area-inset-top)); bottom: auto; left: 50%; right: auto; transform: translate(-50%, -150%);
+  width: max-content; max-width: calc(100% - 28px); border-radius: 99px; padding: 14px 22px; opacity: 1;
+  background: rgba(28, 28, 30, .9); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .25); transition: transform .5s var(--bounce); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* arrivée d'un onglet : il glisse, les cartes arrivent l'une après l'autre */
+.enter-r { animation: inR .45s var(--spring) both; }
+.enter-l { animation: inL .45s var(--spring) both; }
+@keyframes inR { from { opacity: 0; transform: translateX(26px); } }
+@keyframes inL { from { opacity: 0; transform: translateX(-26px); } }
+.stagger > * { animation: up .5s var(--spring) both; }
+.stagger > :nth-child(2) { animation-delay: .05s; } .stagger > :nth-child(3) { animation-delay: .1s; }
+.stagger > :nth-child(4) { animation-delay: .15s; } .stagger > :nth-child(n+5) { animation-delay: .2s; }
+@keyframes up { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+.empty .e { animation: float 3.2s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
 </style>
 </head>
 <body>
 <header class="top"><h1 id="hello">Salut 👋</h1><button class="refresh" id="refresh">↻ Actualiser</button></header>
 <main id="view"><div class="card empty"><div class="e">⏳</div>Je lis les tableaux…</div></main>
 <nav class="tabs" id="tabs">
-  <button data-tab="livreurs" class="on"><span class="i">🧭</span>Tournée</button>
-  <button data-tab="box"><span class="i">📦</span>Box</button>
-  <button data-tab="cash"><span class="i">💼</span>Argent</button>
-  <button data-tab="plus"><span class="i">☰</span>Plus</button>
+  <button data-tab="livreurs" class="on"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="fill" fill="currentColor" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path stroke="var(--icon-cut, currentColor)" d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5z"/></svg></span>Tournée</button>
+  <button data-tab="box"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fill" fill="currentColor" d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path stroke="var(--icon-cut, currentColor)" d="M3.5 7.5 12 12l8.5-4.5 M12 12v9"/></svg></span>Box</button>
+  <button data-tab="cash"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="fill" fill="currentColor" x="2.5" y="5.5" width="19" height="13" rx="3"/><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><circle cx="12" cy="12" r="2.6" stroke="var(--icon-cut, currentColor)"/><path d="M6 9.5v5 M18 9.5v5" stroke="var(--icon-cut, currentColor)"/></svg></span>Argent</button>
+  <button data-tab="plus"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="fill" fill="currentColor" x="3" y="3" width="7.5" height="7.5" rx="2"/><rect class="fill" fill="currentColor" x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect class="fill" fill="currentColor" x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect class="fill" fill="currentColor" x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg></span>Plus</button>
 </nav>
 <div class="sheet-bg" id="sheet-bg"></div>
 <div class="sheet" id="sheet"><div class="grab"></div><div id="sheet-body"></div></div>
@@ -179,6 +293,7 @@ function render() {
   if (!S.d) return;
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === S.tab));
   $("view").replaceChildren(...nodes(({ livreurs: viewLivreurs, box: viewBox, cash: viewCash, plus: viewPlus })[S.tab]()));
+  if (S.anim !== undefined && S.anim !== null) { animateTab(S.anim, S.tab); S.anim = null; }
 }
 const itemsText = (items) => { const e = Object.entries(items || {}); return e.length ? e.map(([p, q]) => `${q} × ${p}`).join(" · ") : "rien"; };
 const errors = () => S.d.errors.length ? el("div", { class: "warn" }, "⚠️ " + S.d.errors.map(plain).join(" · ")) : null;
@@ -447,18 +562,47 @@ function viewPlus() {
 
 // ------------------------------------------------------------------ fenêtre, onglets
 function openSheet(...kids) {
-  $("sheet-body").replaceChildren(...nodes(kids)); $("sheet-bg").style.display = "block";
+  $("sheet-body").replaceChildren(...nodes(kids)); $("sheet").scrollTop = 0; $("sheet").style.transform = ""; $("sheet-bg").classList.add("open");
   requestAnimationFrame(() => $("sheet").classList.add("open")); if (tg) tg.BackButton.show();
 }
-function closeSheet() { $("sheet").classList.remove("open"); $("sheet-bg").style.display = "none"; if (tg) tg.BackButton.hide(); render(); }
+function closeSheet() { $("sheet").classList.remove("open"); $("sheet-bg").classList.remove("open"); $("sheet").style.transform = ""; if (tg) tg.BackButton.hide(); render(); }
 $("sheet-bg").addEventListener("click", closeSheet);
 if (tg) tg.BackButton.onClick(closeSheet);
 $("refresh").addEventListener("click", () => { tap(); toast("J'actualise…"); load(); });
 $("tabs").addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  tap(); S.tab = b.dataset.tab; window.scrollTo(0, 0); render();
+  tap(); const from = S.tab; S.tab = b.dataset.tab; S.anim = from; window.scrollTo(0, 0); render();
   if (S.tab === "plus") { try { S.flavors = await api("/api/ravi/flavors"); } catch (err) { S.flavors = { livreurs: [] }; } render(); }
 });
+// ------------------------------------------------------------------ habillage : mouvements (comme l'appli Dispatch)
+const TAB_ORDER = [...document.querySelectorAll(".tabs button")].map((b) => b.dataset.tab);
+function animateTab(from, to) {
+  const v = $("view");
+  v.className = (TAB_ORDER.indexOf(to) >= TAB_ORDER.indexOf(from) ? "enter-r" : "enter-l") + " stagger";
+  void v.offsetWidth;
+  clearTimeout(animateTab.t); animateTab.t = setTimeout(() => { v.className = ""; }, 700);
+  const b = document.querySelector(`.tabs button[data-tab="${to}"]`);
+  if (b && from !== to) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
+}
+addEventListener("scroll", () => { document.querySelector(".top").classList.toggle("compact", scrollY > 24); }, { passive: true });
+(function sheetDrag() {
+  const sh = $("sheet"); let y0 = null, dy = 0;
+  sh.addEventListener("touchstart", (e) => { if (sh.scrollTop > 0) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+  sh.addEventListener("touchmove", (e) => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0) { sh.classList.remove("drag"); sh.style.transform = ""; return; }
+    sh.classList.add("drag"); sh.style.transform = `translateY(${dy}px)`;
+    $("sheet-bg").style.opacity = String(Math.max(0, 1 - dy / 400));
+  }, { passive: true });
+  sh.addEventListener("touchend", () => {
+    if (y0 === null) return;
+    sh.classList.remove("drag"); $("sheet-bg").style.opacity = "";
+    if (dy > 110) closeSheet(); else sh.style.transform = "";
+    y0 = null;
+  });
+})();
+
 load();
 setInterval(() => { if (!document.hidden && !$("sheet").classList.contains("open")) load(); }, 60000);
 </script>

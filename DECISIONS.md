@@ -967,3 +967,10 @@ simple qui respecte le mur de confidentialité (§12).
      entier). Chaque ligne finissait par ✅ après le prix : émojis, coches et puces sont maintenant ignorés
      (ventes et /ravi). « Prénom : adresse : 1 produit a 60€ » → adresse « adresse (Prénom) ». Dans l'appli,
      « /ventes samedi » collé en tête du récap choisit la nuit.
+
+202. **Applis Livreur et Ravitailleur : même habillage « Apple » que l'appli Dispatch** (l'exploitant : « fais
+     pareil pour les applis livreur et ravitailleur »). Icônes au trait qui se remplissent dans une barre en
+     verre, grand titre qui se replie, boutons pleins en dégradé qui s'enfoncent, cartes à halo coloré,
+     couleurs système d'iOS, fenêtres du bas à ressort qu'on ferme en les tirant, onglets qui glissent et
+     cartes en cascade, message éphémère en haut. Les gros boutons restent gros (livreurs guidés pas à pas),
+     rien ne bouge au rafraîchissement automatique, l'écran de sonnerie d'une course n'est pas touché.
