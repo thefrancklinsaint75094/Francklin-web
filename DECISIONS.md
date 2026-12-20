@@ -956,3 +956,9 @@ simple qui respecte le mur de confidentialité (§12).
      produit est reconnu par le catalogue tel quel), le rechargement sur la ligne de la commande (« /ravi jeudi
      Livreur A box 1 2 US »), et le choix de la nuit dans l'appli (Recharger et Récap de ventes : les 7 dernières
      nuits ; une autre date est ignorée).
+
+200. **Récap de ventes dans l'appli : une ligne refusée se répare d'un geste** (l'exploitant : « je passe plus de
+     temps à corriger le format pour que la mini-appli le comprenne » ; il refuse que l'IA lise les récaps).
+     Sous chaque ligne ❌ de « Coller une liste » : choisir le produit dans la liste (le mot inconnu est remplacé
+     dans cette ligne seulement, rien n'est ajouté au catalogue), le prix juste en un bouton, le livreur en un
+     bouton, ✏️ modifier la ligne seule, ou 🗑 la supprimer ; le reste du texte ne bouge pas et tout est revérifié.

@@ -336,3 +336,14 @@ def test_clean_address():
     assert sales.clean_address(" 8 av. Foch ,, 94000 créteil , ") == "8 av. Foch, 94000 Créteil"
     assert sales.clean_address("3 allée X 94360 bry sur marne") == "3 allée X 94360 Bry sur Marne"
     assert sales.clean_address("27 rue X 94360 (Karim)") == "27 rue X 94360 (Karim)"
+
+
+def test_fix_of_tells_the_app_how_to_repair_a_line():
+    from bot.handlers.sales import fix_of
+
+    assert fix_of("ligne 3 : produit inconnu « KT »") == {"kind": "product", "token": "KT"}
+    assert fix_of("ligne 4 : prix 45 € — les prix vont de 10 en 10 €") == {"kind": "price", "value": 45.0}
+    assert fix_of("ligne 1 : livreur inconnu « Livreur Z »") == {"kind": "livreur", "token": "Livreur Z"}
+    assert fix_of("ligne 1 : écris d'abord le nom du livreur (ex. « Livreur A »)") == {"kind": "need_livreur"}
+    assert fix_of("ligne 2 : adresse « 27 rue X » sans vente en dessous (ex. …)") == {"kind": "address"}
+    assert fix_of("ligne 5 : « 2 US » — attendu : quantité, produit, prix") == {"kind": "format"}

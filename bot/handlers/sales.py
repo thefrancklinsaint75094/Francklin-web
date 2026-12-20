@@ -101,16 +101,35 @@ async def prepare(text: str, night: str | None = None, start: str | None = None)
     return [], ready
 
 
+def fix_of(error: str) -> dict:
+    """Ce que l'appli peut proposer pour réparer une ligne d'un geste (au lieu de la retaper) : choisir le produit,
+    le prix, le livreur, ou modifier / supprimer la ligne."""
+    for kind, pattern in (("product", r"produit inconnu « (?P<token>.+) »$"),
+                          ("price", r"prix (?P<value>[\d.,]+) € — "),
+                          ("livreur", r"livreur inconnu « (?P<token>.+) »$"),
+                          ("need_livreur", r"écris d'abord le nom du livreur"),
+                          ("address", r"adresse « .+ » sans vente")):
+        m = re.search(pattern, error)
+        if m:
+            out = {"kind": kind, **{k: v for k, v in m.groupdict().items() if v is not None}}
+            if "value" in out:
+                out["value"] = float(out["value"].replace(",", "."))
+            return out
+    return {"kind": "format"}
+
+
 async def check(text: str) -> dict:
     """Vérification pendant la frappe (appli) : l'état de chaque ligne — « livreur », « ok », « bad » (avec les
     raisons en clair) ou « blank » — et le total de ce qui est bon. Rien n'est enregistré."""
     livreurs = await db.list_users(role="livreur", status="active")
     parsed = sales.parse(text, await sheets.load_catalog(), list(config.get().livreur_names), livreurs)
     why: dict[int, list[str]] = {}
+    fixes: dict[int, list[dict]] = {}
     for e in parsed.errors:
         m = re.match(r"^ligne (\d+) : ", e)
         if m:
             why.setdefault(int(m.group(1)), []).append(texts.sales_reason(e))
+            fixes.setdefault(int(m.group(1)), []).append(fix_of(e))
     bad = {n for n, _, _ in parsed.bad}
     heads = {sales._key(b.livreur) for b in parsed.blocks}
     lines = []
@@ -118,7 +137,7 @@ async def check(text: str) -> dict:
         t = raw.strip()
         state = ("blank" if not t else "bad" if n in bad else
                  "livreur" if sales._key(t) in heads or sales._key(t.rstrip(":")) in heads else "ok")
-        lines.append({"n": n, "text": t, "state": state, "why": why.get(n, [])})
+        lines.append({"n": n, "text": t, "state": state, "why": why.get(n, []), "fix": fixes.get(n, [])})
     good = [line for b in parsed.blocks for line in b.lines]
     return {"ok": True, "lines": lines, "count": len(good), "total": round(sum(float(x["x"]) for x in good), 2),
             "expenses": sum(len(b.expenses) for b in parsed.blocks), "fatal": parsed.fatal}
